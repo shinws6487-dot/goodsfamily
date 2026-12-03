@@ -3,7 +3,9 @@
 시간이 지나면 바뀌는 내용이다. 중요한 결정 전에는 출처를 다시 확인한다.
 
 ## 공식 판매처
-- **치이카와 마켓** (chiikawamarket.jp) — 공식 온라인샵. Shopify 기반(개인정보처리방침에 Shopify 명시, `/products.json` 응답 형식 확인). 한국어 안내 페이지 있음.
+- **치이카와 마켓** (chiikawamarket.jp) — 공식 온라인샵. Shopify 기반(개인정보처리방침에 Shopify 명시). 한국어 안내 페이지 있음.
+  - 2026-12-03 직접 확인: `/products.json`은 429(빈도 제한)로 막힘, `/sitemap.xml`(상품 사이트맵 11개, 약 1만 개)과 `/products/{handle}.js`(상품 1개 정보)는 응답함. 자세한 내용은 `CLAUDE.md` 도메인 메모.
+  - robots.txt에 Shopify 공식 에이전트용 API(UCP) 안내가 있음 — 수집 방식을 정할 때 공식 문서로 검토할 후보.
   - 2026-05-13 약관 개정: Global-e 해외 배송 조건, 고객이 직접 배대지를 쓸 때의 면책·반품 규칙 추가 — https://chiikawamarket.jp/blogs/info/20260406
   - 배대지 이용 시: 일본 주소 도착 후 7일 안에 문의해야 반품 가능, 배대지 구간 파손·수량 부족은 책임 안 짐 — https://chiikawamarket.jp/ko/pages/guide
   - 해외 배송은 Global-e와 계약된 DHL, 배송 가능 국가는 결제 화면에서 확인 — https://grayparkaservice.com/ko/pages/international_shipping

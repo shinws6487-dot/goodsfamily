@@ -2,10 +2,12 @@
   "interval_seconds": 120,
   "contact": "",
   "stores": [
-    { "name": "치이카와 마켓", "url": "https://chiikawamarket.jp", "max_pages": 40 }
+    { "name": "치이카와 마켓", "url": "https://chiikawamarket.jp" }
   ],
   "subscribers": [
-    { "name": "친구", "characters": ["usagi", "rakko"], "discord_webhook": "" },
-    { "name": "나",   "characters": ["hachiware"],      "discord_webhook": "" }
+    { "name": "친구", "characters": ["usagi", "rakko"],
+      "watch": ["https://chiikawamarket.jp/products/4589468448358"], "discord_webhook": "" },
+    { "name": "나",   "characters": ["hachiware"],
+      "watch": ["https://chiikawamarket.jp/products/4589468448334"], "discord_webhook": "" }
   ]
 }

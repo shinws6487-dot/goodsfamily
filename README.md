@@ -10,10 +10,13 @@
 ```powershell
 python -m unittest discover tests -v          # 테스트
 cd monitor
-Copy-Item config.example.json config.json     # 연락처(contact)·구독자·디스코드 웹후크 수정
-python monitor.py --once                      # 실제 공식몰 한 번 확인
+Copy-Item config.example.json config.json     # 연락처(contact)·구독자·찜 상품·디스코드 웹후크 수정
+python monitor.py --once                      # 실제 공식몰 한 번 확인 (첫 실행은 기준선만 저장)
 ```
-- `config.json`의 `"contact"`에 연락처(이메일)가 없으면 실제 공식몰에는 접속하지 않습니다. 공식몰에 보내는 User-Agent에 들어가는 값입니다.
+- 알림은 두 종류입니다.
+  - **신상품**: 구독자의 `characters`(예: `"usagi"`)에 해당하는 캐릭터 신상품이 공식몰 사이트맵에 올라오면 알림.
+  - **재입고**: 구독자의 `watch`에 넣은 상품 주소(예: `https://chiikawamarket.jp/products/4589468448334`)가 품절에서 재고 있음으로 바뀌면 알림.
+- `config.json`의 `"contact"`에 연락처가 없으면 실제 공식몰에는 접속하지 않습니다. 공식몰에 보내는 User-Agent에 들어가는 값입니다.
 - 공용 디스코드 웹후크는 `.env.example`을 `.env`로 복사해서 `DISCORD_WEBHOOK=`에 적습니다.
 화면 프로토타입은 `frontend/prototype.html`을 브라우저로 열면 됩니다.
 

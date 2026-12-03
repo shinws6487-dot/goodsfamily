@@ -1,10 +1,12 @@
 {
   "interval_seconds": 120,
   "stores": [
-    { "name": "치이카와 마켓(모의)", "url": "file:mock/now.json", "shop_url": "https://chiikawamarket.jp" }
+    { "name": "치이카와 마켓(모의)", "url": "file:mock/now", "shop_url": "https://chiikawamarket.jp" }
   ],
   "subscribers": [
-    { "name": "친구", "characters": ["usagi", "rakko"] },
-    { "name": "나",   "characters": ["hachiware"] }
+    { "name": "친구", "characters": ["usagi", "rakko"],
+      "watch": ["https://chiikawamarket.jp/products/4570000000001", "4570000000004"] },
+    { "name": "나",   "characters": ["hachiware"],
+      "watch": ["https://chiikawamarket.jp/products/4570000000003"] }
   ]
 }

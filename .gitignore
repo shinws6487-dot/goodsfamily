@@ -4,7 +4,7 @@ monitor/config.json
 # 실행 중 생기는 파일
 *_state.json
 *.tmp
-monitor/mock/now.json
+monitor/mock/now/
 __pycache__/
 *.pyc
 .venv/

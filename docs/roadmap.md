@@ -8,14 +8,19 @@
 - [x] 화면 프로토타입 `frontend/prototype.html` (알림 / 구매대행 신청 / 내 신청)
 
 ## 1단계 — 알림 서비스 1차 (먼저 무료로 출시할 부분)
-- [ ] 실제 치이카와 마켓에 `python monitor.py --once` 실행해 상품 수·캐릭터 판별 결과 확인, 태그 구조 확인 후 판별 규칙 보정
+- [x] 실제 치이카와 마켓에 `python monitor.py --once` 실행해 상품 수·캐릭터 판별 결과 확인, 태그 구조 확인 후 판별 규칙 보정 (2026-12-03)
+  - `/products.json`은 **429로 막힘**(5분 쉬고 30개만 요청해도 같음) → 아래 수집 방식 변경으로 해결
+  - 사이트맵 제목 1,000개로 판별 규칙 보정 (시리즈명 `ちいかわ飯店` 등 제외, 치이카와 오탐 403 → 196건)
+  - 태그는 상품 `.js`에서 확인(예: `20220423`, `ぬいぐるみ`, `マスコット`). 신상품 알림이 쌓이면 `数量制限`·`新商品` 태그를 더 확인
+- [x] **수집 방식 변경** (2026-12-03): 마지막 상품 사이트맵으로 신상품 찾기 + 찜한 상품만 `/products/{handle}.js`로 재고 확인. 실제 사이트에서 한 회차 요청 4번·7초로 동작 확인
+  - [ ] (참고) Shopify 공식 에이전트 API(UCP)도 공식 문서로 검토 — 인증·이용 조건 확인
 - [ ] `backend/` FastAPI 프로젝트 생성 (가상환경, requirements.txt, `.env`)
-- [ ] DB 모델: `User`, `Subscription(user, character, store)`, `Product`, `Variant(available, last_seen)`, `StockEvent(kind, variant, created_at)`
+- [ ] DB 모델: `User`, `Subscription(user, character, store)`(신상품), `Watch(user, product)`(재입고 찜), `Product`, `Variant(available, last_seen)`, `StockEvent(kind, variant, created_at)`
 - [ ] 감시기를 DB 저장 방식으로 변경 (state.json → DB), 감시 루프를 백엔드와 분리된 워커로 실행
-- [ ] API: 캐릭터 목록, 구독 추가/삭제, 최근 입고 이벤트 목록
-- [ ] 텔레그램 봇 알림 (`/start` 로 가입, 캐릭터 버튼으로 구독)
-- [ ] `prototype.html`의 알림 탭을 실제 API에 연결
-- [ ] 알림 지연 측정 로그 (입고 감지 시각 → 발송 시각)
+- [ ] API: 캐릭터 목록, 구독 추가/삭제, 찜 추가/삭제(상품 링크 붙여넣기), 최근 입고 이벤트 목록
+- [ ] 텔레그램 봇 알림 (`/start` 로 가입, 캐릭터 버튼으로 구독, 상품 링크를 보내면 찜)
+- [ ] `prototype.html`의 알림 탭을 실제 API에 연결 — 재입고가 '상품 찜' 방식으로 바뀐 것 화면에 반영
+- [ ] 알림 지연 측정 로그 (입고 감지 시각 → 발송 시각) — 특히 신상품이 공식몰에 공개된 뒤 **사이트맵에 반영되기까지 걸리는 시간** 확인
 
 ## 2단계 — 감시 범위 넓히기
 - [ ] 상점별 수집기 구조로 리팩터링 (`collectors/shopify.py`, 이후 사이트별 파일)

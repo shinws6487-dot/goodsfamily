@@ -15,14 +15,16 @@
 해외(우선 일본) 공식 굿즈몰에 **좋아하는 캐릭터 굿즈가 재입고/신상품으로 올라오면 즉시 알리고 공식몰로 바로 보내 주는 서비스**, 그리고 원하면 **구매대행·배송대행으로 한국 집까지** 받게 해 주는 서비스. 첫 타깃은 치이카와(먼작귀) 굿즈.
 
 ## 핵심 요구사항
-1. **재입고 알림** — 캐릭터별 구독(예: 우사기만). 입고되면 구독자에게만 알림 → 링크 한 번에 공식몰 상품/장바구니로 이동.
+1. **입고 알림** — 링크 한 번에 공식몰 상품/장바구니로 이동.
+   - **신상품**: 캐릭터별 구독(예: 우사기만). 그 캐릭터 신상품이 올라오면 구독자에게만 알림.
+   - **재입고**: 상품 단위 **찜**. 찜한 상품이 품절 → 재고 있음으로 바뀌면 찜한 사람에게만 알림. (공식몰이 전체 상품 목록 조회를 막고 있어서, 2026-12-03 캐릭터 단위 → 상품 찜 방식으로 변경)
 2. **구매대행** — 해외 결제·일본 주소·영문 주소 변환 같은 번거로움을 대신 처리. 한국 주소 → 영문 주소 자동 변환, 예상 비용(수수료·국제배송·관부가세) 계산, 진행 단계 조회.
 3. (여자친구 아이디어에서 채택) **배송대행(배대지) 옵션**, **쇼핑몰에 없는 상품도 링크로 요청**.
 4. (나중) 역직구(한국 상품 → 해외), 해외 창고 — 경쟁자(딜리버드코리아)가 강해 후순위.
 
 ## 꼭 지킬 원칙 (어기지 말 것)
 - **자동 구매(오토바이) 기능은 만들지 않는다.** 알림과 링크까지만. 결제 버튼은 사람이 누른다. (일본은 되팔이에 매우 민감, 공식몰 약관 위험)
-- **공식몰 감시 주기는 최소 60초**(한 주기 안에서 페이지를 넘길 때는 1.5초씩 쉼), 실패(429/503) 시 점점 길게 쉬고 `Retry-After`를 따른다. User-Agent에 연락처 표기(`config.json`의 `contact`, 없으면 접속 거부). 공식몰 서버에 부담 주지 않기.
+- **공식몰 감시 주기는 최소 60초**(한 주기 안에서 요청 사이에는 1.5초씩 쉼, 찜 상품은 한 번에 10개까지 돌아가며 확인), 실패(429/503) 시 점점 길게 쉬고 `Retry-After`를 따른다. User-Agent에 연락처 표기(`config.json`의 `contact`, 없으면 접속 거부). 공식몰 서버에 부담 주지 않기.
 - **캐릭터 그림·로고·공식 이미지를 넣지 않는다.** (저작권) UI는 색 동그라미 + 이름 텍스트로 표현. 상품 이미지는 공식몰 링크로 대신.
 - 개인통관고유부호·주소·전화번호는 개인정보다. 로그에 찍지 말고, DB에 넣을 때는 암호화 계획을 세우고, 테스트 데이터는 가짜만 쓴다.
 - 비밀값(디스코드 웹후크, 텔레그램 토큰, DB 비번)은 `.env`에만. 절대 커밋하지 않는다.
@@ -30,10 +32,10 @@
 ## 현재 상태 (2026-12-03)
 | 경로 | 상태 |
 |---|---|
-| `monitor/monitor.py` | ✅ 동작. Shopify `/products.json` 폴링 → variant `available` 변화 감지 → 캐릭터 판별 → 구독자에게 콘솔/디스코드 알림. 표준 라이브러리만 사용. 모의 데이터 테스트 통과. 같은 채널 중복 전송 방지, 전송 실패 알림은 상태 파일 `_outbox`에 남겨 1시간 동안 재시도. **실제 치이카와 마켓 접속은 아직 미확인.** |
-| `monitor/config.example.json` | 실제 감시 설정 예시 (복사해서 `config.json`으로 사용, `config.json`은 git 제외). `contact`(연락처), 상점별 `max_pages` |
+| `monitor/monitor.py` | ✅ 동작 (**실제 치이카와 마켓에서 확인, 2026-12-03**). ① 신상품: 마지막 상품 사이트맵에서 처음 보는 상품 → `.js`로 정보 확인 → 캐릭터 판별 → 캐릭터 구독자에게 알림. ② 재입고: 찜한 상품만 `/products/{handle}.js`로 variant `available` 변화 감지 → 찜한 사람에게 알림. 한 회차 요청 약 4번·7초. 콘솔/디스코드 알림, 같은 채널 중복 전송 방지, 전송 실패 알림은 `_outbox`에 남겨 1시간 동안 재시도. 표준 라이브러리만 사용. |
+| `monitor/config.example.json` | 실제 감시 설정 예시 (복사해서 `config.json`으로 사용, `config.json`은 git 제외). `contact`(연락처), 구독자별 `characters`(신상품)·`watch`(찜 상품 주소 목록, 재입고) |
 | `.env.example` | 공용 디스코드 웹후크(`DISCORD_WEBHOOK`) 예시. `.env`로 복사해서 사용, `monitor.py`가 시작할 때 읽음 |
-| `monitor/test_config.json`, `monitor/mock/` | 인터넷 없이 테스트하는 모의 데이터 (before → after 로 재입고 3건 + 신상품 1건) |
+| `monitor/test_config.json`, `monitor/mock/` | 인터넷 없이 테스트하는 모의 공식몰. `mock/before/`, `mock/after/` 폴더에 실제와 같은 구조(`sitemap.xml`, `sitemap_products_2.xml`, `products/{handle}.js`). before → after 로 재입고 3건 + 신상품 2건(그중 1건은 캐릭터 없음) |
 | `frontend/prototype.html` | ✅ 단일 HTML 프로토타입 (알림 탭 / 구매대행 신청 탭 / 내 신청 탭). 데이터는 모두 예시, 저장은 localStorage. 서버와 아직 연결 안 됨. |
 | `tests/test_monitor.py` | 감시 로직 단위 테스트 (unittest) |
 | `backend/` | ❌ 아직 없음 → 다음 단계 |
@@ -67,9 +69,11 @@ python -m unittest discover tests -v
 # 모의 데이터로 감시기 확인 (Windows PowerShell 5.1은 && 를 못 쓰므로 한 줄씩)
 cd monitor
 Remove-Item test_config_state.json -ErrorAction SilentlyContinue   # 이전 기준선 지우기
-Copy-Item mock/before.json mock/now.json
+Remove-Item mock/now -Recurse -ErrorAction SilentlyContinue        # 폴더가 있으면 Copy-Item이 그 안에 복사하므로 먼저 지움
+Copy-Item mock/before mock/now -Recurse
 python monitor.py --once --config test_config.json
-Copy-Item mock/after.json mock/now.json
+Remove-Item mock/now -Recurse
+Copy-Item mock/after mock/now -Recurse
 python monitor.py --once --config test_config.json
 
 # 실제 감시 (먼저 config.example.json → config.json 복사)
@@ -80,9 +84,16 @@ python monitor.py             # 계속
 ```
 
 ## 도메인 메모
-- **치이카와 마켓(chiikawamarket.jp)은 Shopify 기반** → `/products.json?limit=250&page=N` 으로 전체 상품과 variant별 `available` 확인 가능. 태그에 `数量制限`(수량 제한), `新商品`(신상품) 등이 붙음.
-- 상품명 앞에 브랜드명 `ちいかわ `가 거의 항상 붙으므로 캐릭터 판별 시 제외한다 (`BRAND_PREFIXES`). 일본 상품명은 전각 공백(U+3000)을 자주 쓰므로 제목·태그는 먼저 `unicodedata.normalize("NFKC", …)`로 정리한다.
-- 상품 목록을 `max_pages`까지 읽고도 끝나지 않으면(목록이 잘림) 그 회차에는 신상품 알림을 보내지 않는다(처음 보이는 상품이 진짜 신상품인지 알 수 없어서). 재입고 알림은 그대로 보낸다.
+- **치이카와 마켓(chiikawamarket.jp)은 Shopify 기반.** 2026-12-03 실제 확인 결과:
+  - `/products.json` → **429 Too Many Requests**(`retry-after: 60`). 5분 쉬고 `limit=30` 한 번만 요청해도 429. robots.txt상 허용 경로지만 빈도 제한으로 막혀 있음. User-Agent를 브라우저로 위장해서 우회하지 않는다.
+  - `/sitemap.xml` → 200. 상품 사이트맵 11개(`sitemap_products_N.xml`, 상품 ID 오름차순, 파일당 최대 1,000개 → 상품 약 1만 개, 11번에 481개). 항목마다 상품 URL(handle = JAN 코드)과 `<image:title>`(상품명)이 있음. `lastmod`는 전부 같은 시각이라 변경 감지에는 못 씀. **새 상품은 마지막 파일에 들어가므로 그 파일만 읽는다**(번호가 바뀐 회차에는 앞 파일도 한 번 더). `/ko/`, `/en/` 등 언어별 사본은 무시.
+  - `/products/{handle}.js` → 200. `title`, `tags`(예: `20220423`, `ぬいぐるみ`), variant별 `id`·`available`·`price` 제공. **`price`는 100배 정수**(¥1,430 → `143000`). 상품 하나씩이라 찜한 상품·새 상품에만 쓴다.
+  - 사이트맵이 실제 신상품 공개 후 얼마나 빨리 갱신되는지는 아직 모름 → 알림 지연 측정 필요(로드맵).
+  - 사이트맵 XML은 `parse_xml()`로만 읽는다(DOCTYPE/ENTITY 선언이 있으면 거부 — XML 폭탄 방지, 표준 라이브러리 유지).
+  - robots.txt는 `/cart/`를 크롤러에 막아 둠 — 알림 속 장바구니 링크는 사람이 누르는 용도라 괜찮지만, 프로그램이 그 주소를 요청하지는 않는다.
+- 상품명 앞에 브랜드명 `ちいかわ `(또는 `ちいかわの`)가 거의 항상 붙으므로 캐릭터 판별 시 제외한다 (`BRAND_PREFIXES`). `ちいかわ飯店`·`ちいかわカフェ`·`ちいかわらんど` 같은 **매장·시리즈명**(`SERIES_NAMES`)과 앞머리 `【予約】`·`【完売】` 표시도 제외한다. 캐릭터는 주로 끝의 괄호 `（うさぎ）` 안이나 제목 끝에 온다. 일본 상품명은 전각 공백(U+3000)을 자주 쓰므로 제목·태그는 먼저 `unicodedata.normalize("NFKC", …)`로 정리한다.
+- 신상품은 한 회차에 20개(`MAX_NEW_PER_RUN`)까지만 `.js`로 확인하고 나머지는 다음 회차에. 확인한 상품은 바로 `known`에 기억해서, 도중에 429로 멈춰도 중복 알림이 없고 찾은 알림은 그대로 보낸다.
+- 사이트맵에서 빠졌다가 다시 올라온 상품은 신상품으로 알린다(재공개도 사용자에게는 새 소식).
 - 개발 환경은 Windows. 출력이 파일·파이프로 가면 cp949가 되므로 `monitor.py`는 시작할 때 stdout을 UTF-8로 바꾼다. 사용자에게 안내하는 명령은 PowerShell 문법으로 쓴다.
 - 캐릭터 코드: chiikawa(ちいかわ) hachiware(ハチワレ) usagi(うさぎ) momonga(モモンガ) kurimanju(くりまんじゅう) rakko(ラッコ) shisa(シーサー) furuhonya(古本屋), 그리고 `all`.
 - 장바구니 바로 담기 링크(Shopify cart permalink): `https://{도메인}/cart/{variant_id}:1`
