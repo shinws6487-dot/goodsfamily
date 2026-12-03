@@ -84,8 +84,9 @@ label.sw input{width:20px;height:20px;accent-color:var(--acc)}
     <h3>지켜볼 공식몰</h3>
     <div id="stores"></div>
     <h3>알림 받는 곳</h3>
-    <label class="sw"><input type="checkbox" checked disabled> 앱·웹 푸시</label>
-    <label class="sw"><input type="checkbox" id="ch-kakao"> 카카오 알림톡 <span class="note">(다음 버전)</span></label>
+    <label class="sw"><input type="checkbox" id="ch-discord" checked> 디스코드</label>
+    <label class="sw"><input type="checkbox" id="ch-telegram"> 텔레그램 <span class="note">(준비 중)</span></label>
+    <label class="sw"><input type="checkbox" disabled> 웹 푸시 · 카카오 알림톡 <span class="note">(나중에)</span></label>
     <label class="sw"><input type="checkbox" id="ch-quiet"> 밤 12시~오전 7시 조용히</label>
   </aside>
   <div>
@@ -234,7 +235,7 @@ $('#sim').onclick=()=>{
   else{t.innerHTML=`<b>입고 소식 (알림 안 보냄)</b>${esc(chName(f.c))} 굿즈라서 구독 중인 사람에게만 알림이 가요.`}
   t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),4200);
 };
-$('#feed').onclick=e=>{const b=e.target.closest('[data-buy]');if(!b)return;const f=feed[+b.dataset.buy];$('#pname').value=f.ko+' ('+f.jp+')';$('#yen').value=f.y;$('#url').value=STORES.find(s=>s[0]==f.s)[2]+'/search?q='+f.jp;tab('buy');calc()};
+$('#feed').onclick=e=>{const b=e.target.closest('[data-buy]');if(!b)return;const f=feed[+b.dataset.buy];$('#pname').value=f.ko+' ('+f.jp+')';$('#yen').value=f.y;$('#url').value=STORES.find(s=>s[0]==f.s)[2]+'/search?q='+encodeURIComponent(f.jp);tab('buy');calc()};
 
 /* ---- 탭 ---- */
 function tab(n){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==n));['alert','buy','orders'].forEach(p=>$('#p-'+p).hidden=p!=n);if(n=='orders')renderOrders();scrollTo({top:0})}
@@ -265,11 +266,14 @@ function calc(){
   const y=+$('#yen').value||0,q=Math.max(1,+$('#qty').value||1),r=+$('#jpy').value||0,u=+$('#usd').value||1,kg=$('#kg').value;
   const goods=y*q*r, jpShip=(y*q>=5000?0:750)*r, fee=mode=='buy'?Math.max(3000,goods*.08):0, base=mode=='ship'?3000:0, intl=SHIP[kg]*(q>2?1.5:1);
   const usdGoods=(goods+jpShip)/u, over=usdGoods>150, taxable=goods+jpShip+intl, duty=over?taxable*.08:0, vat=over?(taxable+duty)*.1:0;
-  const L=[[mode=='buy'?"상품 대금":"상품 대금 (직접 결제)",goods],["일본 내 배송비 (5천엔 이상 무료 가정)",jpShip],[mode=='buy'?"구매대행 수수료 (8%, 최소 3천원)":"배송대행 기본료",mode=='buy'?fee:base],["국제 배송비 ("+$('#kg').selectedOptions[0].text.split(' ')[0]+")",intl]];
+  /* L = 콕알림에 내는 돈(합계에 들어감), D = 배송대행일 때 공식몰에 직접 내는 돈(합계에서 뺌) */
+  const jpLabel="일본 내 배송비 (5천엔 이상 무료 가정)", intlLine=["국제 배송비 ("+$('#kg').selectedOptions[0].text.split(' ')[0]+")",intl];
+  const L=mode=='buy'?[["상품 대금",goods],[jpLabel,jpShip],["구매대행 수수료 (8%, 최소 3천원)",fee],intlLine]:[["배송대행 기본료",base],intlLine];
+  const D=mode=='ship'?[["상품 대금",goods],[jpLabel,jpShip]]:[];
   if(over)L.push(["예상 관세 (8% 가정)",duty],["예상 부가세 (10%)",vat]);
-  const pay=(mode=='buy'?goods+fee:base)+jpShip+intl+duty+vat;
+  const pay=L.reduce((s,[,b])=>s+b,0);
   $('#total').textContent=won(pay);
-  $('#lines').innerHTML=L.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${won(b)}</td></tr>`).join('')+(mode=='ship'?`<tr><td class="note">상품 대금은 공식몰에서 직접 결제</td><td class="note">${won(goods)}</td></tr>`:'');
+  $('#lines').innerHTML=L.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${won(b)}</td></tr>`).join('')+D.map(([a,b])=>`<tr><td class="note">${esc(a)} — 공식몰에서 직접 결제 (합계 제외)</td><td class="note">${won(b)}</td></tr>`).join('');
   $('#dutyWarn').innerHTML=over?`<div class="warn">상품가가 약 $${usdGoods.toFixed(0)}로 면세 한도($150)를 넘어 관부가세가 붙어요. 나눠서 따로 신청하면 줄일 수 있지만, 같은 사람이 같은 날 산 물건은 합산될 수 있어요.</div>`:`<p class="note">약 $${usdGoods.toFixed(0)} · 면세 한도 $150 이하라 목록통관 예상</p>`;
   $('#route').innerHTML=(mode=='buy'?["일본 공식몰","콕알림이 대신 구매","일본 창고 검수·포장","항공 배송","한국 통관","집 앞"]:["내가 공식몰 결제","일본 창고 주소로 배송","검수·합포장","항공 배송","한국 통관","집 앞"]).map(s=>`<span>${s}</span>`).join('→');
   $('#modeNote').textContent=mode=='buy'?"링크만 주시면 일본 결제·일본 주소 입력·해외 배송을 모두 저희가 해요. 일본 카드나 일본 주소가 없어도 돼요.":"일본 주소가 필요할 때 콕알림 일본 창고 주소를 드려요. 공식몰 배송지에 그 주소를 넣고 직접 결제하면 한국으로 보내 드려요.";

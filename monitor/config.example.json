@@ -1,10 +1,11 @@
 {
   "interval_seconds": 120,
+  "contact": "",
   "stores": [
-    { "name": "치이카와 마켓", "url": "https://chiikawamarket.jp" }
+    { "name": "치이카와 마켓", "url": "https://chiikawamarket.jp", "max_pages": 40 }
   ],
   "subscribers": [
-    { "name": "은솔", "characters": ["usagi", "rakko"], "discord_webhook": "" },
+    { "name": "친구", "characters": ["usagi", "rakko"], "discord_webhook": "" },
     { "name": "나",   "characters": ["hachiware"],      "discord_webhook": "" }
   ]
 }

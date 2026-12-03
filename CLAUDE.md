@@ -22,7 +22,7 @@
 
 ## 꼭 지킬 원칙 (어기지 말 것)
 - **자동 구매(오토바이) 기능은 만들지 않는다.** 알림과 링크까지만. 결제 버튼은 사람이 누른다. (일본은 되팔이에 매우 민감, 공식몰 약관 위험)
-- **공식몰 요청 간격은 최소 60초**, 실패(429/503) 시 점점 길게 쉬기. User-Agent에 연락처 표기. 공식몰 서버에 부담 주지 않기.
+- **공식몰 감시 주기는 최소 60초**(한 주기 안에서 페이지를 넘길 때는 1.5초씩 쉼), 실패(429/503) 시 점점 길게 쉬고 `Retry-After`를 따른다. User-Agent에 연락처 표기(`config.json`의 `contact`, 없으면 접속 거부). 공식몰 서버에 부담 주지 않기.
 - **캐릭터 그림·로고·공식 이미지를 넣지 않는다.** (저작권) UI는 색 동그라미 + 이름 텍스트로 표현. 상품 이미지는 공식몰 링크로 대신.
 - 개인통관고유부호·주소·전화번호는 개인정보다. 로그에 찍지 말고, DB에 넣을 때는 암호화 계획을 세우고, 테스트 데이터는 가짜만 쓴다.
 - 비밀값(디스코드 웹후크, 텔레그램 토큰, DB 비번)은 `.env`에만. 절대 커밋하지 않는다.
@@ -30,8 +30,9 @@
 ## 현재 상태 (2026-12-03)
 | 경로 | 상태 |
 |---|---|
-| `monitor/monitor.py` | ✅ 동작. Shopify `/products.json` 폴링 → variant `available` 변화 감지 → 캐릭터 판별 → 구독자에게 콘솔/디스코드 알림. 표준 라이브러리만 사용. 모의 데이터 테스트 통과. **실제 치이카와 마켓 접속은 아직 미확인.** |
-| `monitor/config.example.json` | 실제 감시 설정 예시 (복사해서 `config.json`으로 사용, `config.json`은 git 제외) |
+| `monitor/monitor.py` | ✅ 동작. Shopify `/products.json` 폴링 → variant `available` 변화 감지 → 캐릭터 판별 → 구독자에게 콘솔/디스코드 알림. 표준 라이브러리만 사용. 모의 데이터 테스트 통과. 같은 채널 중복 전송 방지, 전송 실패 알림은 상태 파일 `_outbox`에 남겨 1시간 동안 재시도. **실제 치이카와 마켓 접속은 아직 미확인.** |
+| `monitor/config.example.json` | 실제 감시 설정 예시 (복사해서 `config.json`으로 사용, `config.json`은 git 제외). `contact`(연락처), 상점별 `max_pages` |
+| `.env.example` | 공용 디스코드 웹후크(`DISCORD_WEBHOOK`) 예시. `.env`로 복사해서 사용, `monitor.py`가 시작할 때 읽음 |
 | `monitor/test_config.json`, `monitor/mock/` | 인터넷 없이 테스트하는 모의 데이터 (before → after 로 재입고 3건 + 신상품 1건) |
 | `frontend/prototype.html` | ✅ 단일 HTML 프로토타입 (알림 탭 / 구매대행 신청 탭 / 내 신청 탭). 데이터는 모두 예시, 저장은 localStorage. 서버와 아직 연결 안 됨. |
 | `tests/test_monitor.py` | 감시 로직 단위 테스트 (unittest) |
@@ -63,10 +64,13 @@ kokalim/
 # 테스트
 python -m unittest discover tests -v
 
-# 모의 데이터로 감시기 확인
+# 모의 데이터로 감시기 확인 (Windows PowerShell 5.1은 && 를 못 쓰므로 한 줄씩)
 cd monitor
-cp mock/before.json mock/now.json && python monitor.py --once --config test_config.json
-cp mock/after.json  mock/now.json && python monitor.py --once --config test_config.json
+Remove-Item test_config_state.json -ErrorAction SilentlyContinue   # 이전 기준선 지우기
+Copy-Item mock/before.json mock/now.json
+python monitor.py --once --config test_config.json
+Copy-Item mock/after.json mock/now.json
+python monitor.py --once --config test_config.json
 
 # 실제 감시 (먼저 config.example.json → config.json 복사)
 python monitor.py --once      # 한 번만
@@ -77,7 +81,9 @@ python monitor.py             # 계속
 
 ## 도메인 메모
 - **치이카와 마켓(chiikawamarket.jp)은 Shopify 기반** → `/products.json?limit=250&page=N` 으로 전체 상품과 variant별 `available` 확인 가능. 태그에 `数量制限`(수량 제한), `新商品`(신상품) 등이 붙음.
-- 상품명 앞에 브랜드명 `ちいかわ `가 거의 항상 붙으므로 캐릭터 판별 시 제외한다 (`BRAND_PREFIXES`).
+- 상품명 앞에 브랜드명 `ちいかわ `가 거의 항상 붙으므로 캐릭터 판별 시 제외한다 (`BRAND_PREFIXES`). 일본 상품명은 전각 공백(U+3000)을 자주 쓰므로 제목·태그는 먼저 `unicodedata.normalize("NFKC", …)`로 정리한다.
+- 상품 목록을 `max_pages`까지 읽고도 끝나지 않으면(목록이 잘림) 그 회차에는 신상품 알림을 보내지 않는다(처음 보이는 상품이 진짜 신상품인지 알 수 없어서). 재입고 알림은 그대로 보낸다.
+- 개발 환경은 Windows. 출력이 파일·파이프로 가면 cp949가 되므로 `monitor.py`는 시작할 때 stdout을 UTF-8로 바꾼다. 사용자에게 안내하는 명령은 PowerShell 문법으로 쓴다.
 - 캐릭터 코드: chiikawa(ちいかわ) hachiware(ハチワレ) usagi(うさぎ) momonga(モモンガ) kurimanju(くりまんじゅう) rakko(ラッコ) shisa(シーサー) furuhonya(古本屋), 그리고 `all`.
 - 장바구니 바로 담기 링크(Shopify cart permalink): `https://{도메인}/cart/{variant_id}:1`
 - 첫 실행은 기준선만 저장하고 알림을 보내지 않는다(알림 폭탄 방지).

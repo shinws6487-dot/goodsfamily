@@ -7,12 +7,14 @@
 - 조사 자료: [`docs/research.md`](docs/research.md) · 우려점: [`docs/concerns.md`](docs/concerns.md)
 
 ## 빠른 시작
-```bash
+```powershell
 python -m unittest discover tests -v          # 테스트
 cd monitor
-cp config.example.json config.json            # 구독자·디스코드 웹후크 수정
+Copy-Item config.example.json config.json     # 연락처(contact)·구독자·디스코드 웹후크 수정
 python monitor.py --once                      # 실제 공식몰 한 번 확인
 ```
+- `config.json`의 `"contact"`에 연락처(이메일)가 없으면 실제 공식몰에는 접속하지 않습니다. 공식몰에 보내는 User-Agent에 들어가는 값입니다.
+- 공용 디스코드 웹후크는 `.env.example`을 `.env`로 복사해서 `DISCORD_WEBHOOK=`에 적습니다.
 화면 프로토타입은 `frontend/prototype.html`을 브라우저로 열면 됩니다.
 
 ## Claude Code로 이어서 작업하기
