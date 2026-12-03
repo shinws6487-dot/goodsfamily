@@ -10,6 +10,19 @@
   - 사용자가 코드를 이해하고 면접에서 설명할 수 있어야 하므로, 마법 같은 추상화보다 읽기 쉬운 코드를 택한다.
 - 기능을 바꾸면 `python -m unittest discover tests`로 테스트를 돌리고 결과를 보여준다.
 - `docs/roadmap.md`의 체크박스를 진행에 맞춰 갱신한다.
+- 사용자는 수업 정리 노트(노션 "수업 정리 (왕초보용)")로 복습한다. 설명할 때 **비유**를 들고, 관련 수업 번호(예: 수업 06 DB 설계, 11 Git, 21 FastAPI)를 연결해 주고, 큰 단계가 끝나면 `docs/study-notes.md`에 **✅ 복습 체크** 항목을 더한다.
+
+## Git 작업 루틴 (수업 11 "매일 반복하는 작업 루틴")
+`main`(본선)에 바로 커밋하지 않고, 작업마다 브랜치(평행세계)를 만든다. 혼자 하는 프로젝트라도 PR로 합치면 GitHub에 "무엇을 왜 바꿨는지" 기록이 남아 포트폴리오가 된다.
+1. 최신본 받기: `git checkout main` → `git pull`
+2. 작업 브랜치 만들기: `git checkout -b <종류>/<짧은-이름>` — 종류는 `feat`(기능) · `fix`(버그) · `docs`(문서) · `test`(테스트)
+3. 작업하고 테스트 돌리기
+4. `git add .` → `git commit -m "한국어로 무엇을 바꿨는지"`
+5. `git push -u origin <브랜치>`
+6. GitHub에서 Pull Request 만들고 `main`에 머지
+7. `git checkout main` → `git pull` (머지된 최신본 받기)
+
+PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. 커밋·푸시·PR은 사용자가 요청하거나 동의했을 때만 한다.
 
 ## 서비스 한 줄 요약
 해외(우선 일본) 공식 굿즈몰에 **좋아하는 캐릭터 굿즈가 재입고/신상품으로 올라오면 즉시 알리고 공식몰로 바로 보내 주는 서비스**, 그리고 원하면 **구매대행·배송대행으로 한국 집까지** 받게 해 주는 서비스. 첫 타깃은 치이카와(먼작귀) 굿즈.
@@ -38,7 +51,10 @@
 | `monitor/test_config.json`, `monitor/mock/` | 인터넷 없이 테스트하는 모의 공식몰. `mock/before/`, `mock/after/` 폴더에 실제와 같은 구조(`sitemap.xml`, `sitemap_products_2.xml`, `products/{handle}.js`). before → after 로 재입고 3건 + 신상품 2건(그중 1건은 캐릭터 없음) |
 | `frontend/prototype.html` | ✅ 단일 HTML 프로토타입 (알림 탭 / 구매대행 신청 탭 / 내 신청 탭). 데이터는 모두 예시, 저장은 localStorage. 서버와 아직 연결 안 됨. |
 | `tests/test_monitor.py` | 감시 로직 단위 테스트 (unittest) |
-| `backend/` | ❌ 아직 없음 → 다음 단계 |
+| `docs/db-design.md`, `docs/create.sql` | ✅ DB 설계 (수업 06 순서: 업무 분석 → 개념 → 논리 ERD → 물리 → SQL). 표 10개. `tests/test_db_schema.py`가 SQL 실행·규칙을 확인 |
+| `docs/study-notes.md` | 왕초보용 개념 노트 (비유 + 관련 수업 + ✅ 복습 체크). 면접 대비용 |
+| `requirements.txt` | 패키지 목록. 지금은 표준 라이브러리만 써서 비어 있음 (backend 때 추가) |
+| `backend/` | ❌ 아직 없음 → 다음 단계 (아래 "목표 폴더 구조"의 수업 21 구조로) |
 
 ## 기술 스택 (결정)
 - 감시기·백엔드: **Python 3.11+, FastAPI, SQLite(개발) → PostgreSQL(배포)**, ORM은 SQLModel 또는 SQLAlchemy. 사용자가 팀 프로젝트(robo-master)에서 FastAPI + React를 써 봤으므로 같은 스택 유지.
@@ -54,12 +70,25 @@ kokalim/
 ├─ docs/
 │  ├─ roadmap.md        ← 단계별 할 일 (체크박스)
 │  ├─ research.md       ← 시장·규정·경쟁 서비스 조사 (출처 포함)
-│  └─ concerns.md       ← 우려점·리스크와 대응
+│  ├─ concerns.md       ← 우려점·리스크와 대응
+│  ├─ db-design.md      ← DB 설계 (업무 분석 → ERD → 물리 모델)
+│  ├─ create.sql        ← 표 만들기 SQL
+│  └─ study-notes.md    ← 왕초보용 개념 노트 + 복습 체크
+├─ requirements.txt     ← 패키지 목록 (pip install -r)
 ├─ monitor/             ← 재입고 감시기 (현재 단독 실행)
-├─ backend/             ← (예정) FastAPI: 구독·상품·이벤트·주문 API
+├─ backend/             ← (예정) FastAPI — 수업 21의 "주방 차리기 순서"를 그대로 따름
+│  └─ app/
+│     ├─ __init__.py    ← app 폴더를 패키지로 인식
+│     ├─ main.py        ← FastAPI 시작점
+│     ├─ database.py    ← DB 연결 관리 (.env 에서 접속 정보)
+│     ├─ models.py      ← ORM 모델 (docs/create.sql 의 표 ↔ 파이썬 클래스)
+│     ├─ schemas.py     ← 주고받는 데이터 모양 (DTO)
+│     ├─ crud.py        ← 읽기·쓰기·수정·삭제 함수
+│     └─ routes.py      ← 주소(API) 정의 → /docs (Swagger)에서 시험
 ├─ frontend/            ← 프로토타입 → (예정) 실제 화면
 └─ tests/
 ```
+- 백엔드 실행은 수업 21처럼 `uvicorn backend.app.main:app --reload` → 브라우저에서 `http://127.0.0.1:8000/docs`. 수업은 MariaDB였지만 이 프로젝트는 SQLite(개발) → PostgreSQL(배포).
 
 ## 자주 쓰는 명령
 ```bash

@@ -1,0 +1,8 @@
+# 콕알림에 필요한 파이썬 패키지 목록 ("도구 배달부" pip 에게 줄 장보기 목록)
+# 설치: pip install -r requirements.txt   (가상환경을 켠 상태에서)
+#
+# 지금 있는 monitor/monitor.py 와 tests/ 는 파이썬 표준 라이브러리만 써서 설치할 것이 없습니다.
+# backend/ (FastAPI) 를 만들 때 아래처럼 한 줄씩 추가합니다. (수업 21 참고)
+#   fastapi
+#   uvicorn
+#   sqlmodel

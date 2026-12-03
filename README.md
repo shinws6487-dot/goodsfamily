@@ -5,6 +5,19 @@
 - 프로젝트 맥락·원칙·현재 상태: [`CLAUDE.md`](CLAUDE.md)
 - 할 일: [`docs/roadmap.md`](docs/roadmap.md)
 - 조사 자료: [`docs/research.md`](docs/research.md) · 우려점: [`docs/concerns.md`](docs/concerns.md)
+- DB 설계: [`docs/db-design.md`](docs/db-design.md) · 개념 노트(복습용): [`docs/study-notes.md`](docs/study-notes.md)
+
+## 개발 환경 만들기 (처음 한 번, 수업 01)
+가상환경은 **프로젝트별 작업방**입니다. 다른 프로젝트의 패키지 버전과 섞이지 않게 해 줍니다.
+```powershell
+python --version                    # Python 3.11 이상인지 확인
+python -m venv .venv                # 1) 이 프로젝트 전용 작업방 만들기 (.venv 는 git 에 안 올라감)
+.venv\Scripts\activate              # 2) 작업방에 들어가기 → 앞에 (.venv) 가 붙음
+pip install -r requirements.txt     # 3) 필요한 도구 설치 (지금은 표준 라이브러리만 써서 설치할 것 없음)
+deactivate                          # 5) 작업방에서 나오기
+```
+- 수업 때처럼 공용 가상환경(`C:\SWS\penv`)을 써도 됩니다. 그때는 `..\penv\Scripts\activate`로 들어갑니다.
+- PowerShell에서 `activate`가 "스크립트를 실행할 수 없습니다"로 막히면 실행 정책 때문입니다. 수업 01번의 "PowerShell에서 activate가 안 될 때"를 참고하세요.
 
 ## 빠른 시작
 ```powershell

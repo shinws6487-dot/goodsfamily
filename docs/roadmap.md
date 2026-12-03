@@ -14,8 +14,10 @@
   - 태그는 상품 `.js`에서 확인(예: `20220423`, `ぬいぐるみ`, `マスコット`). 신상품 알림이 쌓이면 `数量制限`·`新商品` 태그를 더 확인
 - [x] **수집 방식 변경** (2026-12-03): 마지막 상품 사이트맵으로 신상품 찾기 + 찜한 상품만 `/products/{handle}.js`로 재고 확인. 실제 사이트에서 한 회차 요청 4번·7초로 동작 확인
   - [ ] (참고) Shopify 공식 에이전트 API(UCP)도 공식 문서로 검토 — 인증·이용 조건 확인
-- [ ] `backend/` FastAPI 프로젝트 생성 (가상환경, requirements.txt, `.env`)
-- [ ] DB 모델: `User`, `Subscription(user, character, store)`(신상품), `Watch(user, product)`(재입고 찜), `Product`, `Variant(available, last_seen)`, `StockEvent(kind, variant, created_at)`
+- [x] 개발 환경 안내: 가상환경 만들기, `requirements.txt` (수업 01) — README "개발 환경 만들기"
+- [x] **DB 설계** (수업 06 순서): 업무 분석 → 개념 → 논리 ERD → 물리 모델 → `docs/create.sql` — [`docs/db-design.md`](db-design.md), 테스트 `tests/test_db_schema.py`
+- [ ] `backend/` FastAPI 프로젝트 생성 — 수업 21의 파일 구조(`app/main.py`·`database.py`·`models.py`·`schemas.py`·`crud.py`·`routes.py`), `requirements.txt`에 fastapi·uvicorn·sqlmodel 추가, `.env`
+- [ ] ORM 모델: `docs/create.sql`의 표 10개를 `models.py` 클래스로 (users, characters, stores, products, variants, product_characters, subscriptions, watches, stock_events, notifications)
 - [ ] 감시기를 DB 저장 방식으로 변경 (state.json → DB), 감시 루프를 백엔드와 분리된 워커로 실행
 - [ ] API: 캐릭터 목록, 구독 추가/삭제, 찜 추가/삭제(상품 링크 붙여넣기), 최근 입고 이벤트 목록
 - [ ] 텔레그램 봇 알림 (`/start` 로 가입, 캐릭터 버튼으로 구독, 상품 링크를 보내면 찜)
