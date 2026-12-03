@@ -1,0 +1,11 @@
+# 비밀값
+.env
+monitor/config.json
+# 실행 중 생기는 파일
+*_state.json
+monitor/mock/now.json
+__pycache__/
+*.pyc
+.venv/
+*.db
+.DS_Store

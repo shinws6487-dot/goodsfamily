@@ -1,0 +1,19 @@
+# 콕알림 (kokalim)
+
+해외 공식몰에 좋아하는 캐릭터 굿즈가 들어오면 바로 알려 주고, 원하면 구매대행으로 한국 집까지 받게 해 주는 개인 프로젝트입니다. 첫 대상은 치이카와(먼작귀) 굿즈입니다.
+
+- 프로젝트 맥락·원칙·현재 상태: [`CLAUDE.md`](CLAUDE.md)
+- 할 일: [`docs/roadmap.md`](docs/roadmap.md)
+- 조사 자료: [`docs/research.md`](docs/research.md) · 우려점: [`docs/concerns.md`](docs/concerns.md)
+
+## 빠른 시작
+```bash
+python -m unittest discover tests -v          # 테스트
+cd monitor
+cp config.example.json config.json            # 구독자·디스코드 웹후크 수정
+python monitor.py --once                      # 실제 공식몰 한 번 확인
+```
+화면 프로토타입은 `frontend/prototype.html`을 브라우저로 열면 됩니다.
+
+## Claude Code로 이어서 작업하기
+`START_HERE.md`를 보세요.

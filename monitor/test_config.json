@@ -1,0 +1,10 @@
+{
+  "interval_seconds": 120,
+  "stores": [
+    { "name": "치이카와 마켓(모의)", "url": "file:mock/now.json", "shop_url": "https://chiikawamarket.jp" }
+  ],
+  "subscribers": [
+    { "name": "은솔", "characters": ["usagi", "rakko"] },
+    { "name": "나",   "characters": ["hachiware"] }
+  ]
+}
