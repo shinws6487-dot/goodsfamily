@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "kokalim-api",
-      "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "uvicorn", "backend.app.main:app", "--port", "8000"],
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:api"],
       "port": 8000
     }
   ]

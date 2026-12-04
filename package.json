@@ -1,0 +1,9 @@
+{
+  "name": "kokalim",
+  "private": true,
+  "description": "콕알림 — 명령 모음. 실제 프로그램은 파이썬(FastAPI)이고, npm 은 '실행 버튼' 역할만 합니다.",
+  "scripts": {
+    "dev:api": "python scripts/dev_api.py",
+    "test": "python -m unittest discover tests"
+  }
+}
