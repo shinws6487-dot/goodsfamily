@@ -135,7 +135,7 @@ async function show(id){
   $("#detail").innerHTML = `<h3>${esc(o.code)} <span class="pill ${o.status}">${esc(o.status_label)}</span></h3>
     <p class="note">${o.mode === "buy" ? "구매대행" : "배송대행"} · ${esc(o.currency)} (환율 ${c.fx_rate}) · 창고: ${esc(o.warehouse || "-")}</p>
     <h3 style="font-size:17px;margin-top:10px">상품</h3>
-    <ul>${o.items.map(i => `<li><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a> ${esc(i.option)} × ${i.quantity} (${(i.unit_price_minor / 100).toLocaleString()} ${esc(o.currency)})</li>`).join("")}</ul>
+    <ul>${o.items.map(i => `<li>${/^https?:\/\//i.test(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : esc(i.title)} ${esc(i.option)} × ${i.quantity} (${(i.unit_price_minor / 100).toLocaleString()} ${esc(o.currency)})</li>`).join("")}</ul>
     <dl><dt>결제 금액</dt><dd><b>${won(c.total_krw)}</b> ${o.paid ? "· 결제됨" : "· 미결제"}</dd>
       <dt>내역</dt><dd class="note">상품 ${won(c.goods_krw)} · 현지배송 ${won(c.local_shipping_krw)} · 수수료 ${won(c.fee_krw)} · 국제배송 ${won(c.intl_shipping_krw)} · 관세 ${won(c.duty_krw)} · 부가세 ${won(c.vat_krw)}</dd>
       <dt>받는 분</dt><dd>${esc(o.recipient_name)} / ${esc(o.recipient_name_en)}</dd>

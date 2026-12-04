@@ -1,0 +1,194 @@
+"""감시 워커 — 감시기(monitor.py)를 DB 와 연결해서 돌립니다. (1단계: state.json → DB)
+
+  python -m backend.app.worker --once     # 한 번만
+  python -m backend.app.worker            # 계속 (기본 120초 간격, 최소 60초)
+
+웹 서버(uvicorn)와 따로 실행합니다. 비유: 가게(웹 서버)는 손님을 받고, 순찰 직원(워커)은 따로 공식몰을 돌아봄.
+한 회차에 하는 일
+  1) 미뤄 둔(held)·실패한(failed) 알림 다시 보내기
+  2) 공식몰마다 신상품·재입고 확인 → products·variants·stock_events 에 저장
+  3) 받을 사람을 골라 notifications 에 기록하고 보냄 (같은 이벤트·사람·채널은 한 번만 = UNIQUE)
+  4) 공지 피드 확인 → announcements
+"""
+import argparse
+import json
+import random
+import time
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from . import crud, notifier
+from .database import SessionLocal
+from .mon import monitor
+from .models import (Announcement, Character, MonitorState, Notification, ProductCharacter, StockEvent, User,
+                     Variant)
+from .settings import ROOT, settings
+
+FAILED_RETRY = timedelta(hours=1)
+HELD_MAX = timedelta(hours=10)
+
+
+def load_state(db, key):
+    row = db.get(MonitorState, key)
+    return json.loads(row.value) if row else {}
+
+
+def save_state(db, key, value):
+    row = db.get(MonitorState, key) or MonitorState(key=key)
+    row.value = json.dumps(value, ensure_ascii=False)
+    db.add(row)
+    db.commit()
+
+
+def aware(dt):
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+# ──────────────── 이벤트 저장
+def save_event(db, store, ev):
+    """감시기 이벤트 dict → products·variants·product_characters·stock_events"""
+    product = crud.get_or_create_product(db, store, ev["handle"])
+    product.title = ev["title"].split(" / ")[0][:200]
+    product.tags = ",".join(ev.get("tags", []))[:500]
+    product.published_at = ev.get("published_at")
+    product.last_checked_at = datetime.now(timezone.utc)
+    have = {(c.franchise_code, c.character_code) for c in product.character_links}
+    for key in ev["characters"]:
+        f, c = key.split(":")
+        if (f, c) not in have and db.get(Character, (f, c)):
+            product.character_links.append(ProductCharacter(franchise_code=f, character_code=c))
+    variant = db.scalar(select(Variant).where(Variant.product_id == product.id,
+                                              Variant.shop_variant_id == ev["variant_id"]))
+    if not variant:
+        variant = Variant(product_id=product.id, shop_variant_id=ev["variant_id"], available=ev["available"])
+        db.add(variant)
+    variant.title, variant.price_minor, variant.available = ev.get("variant_title"), ev.get("price_minor"), ev["available"]
+    variant.updated_at = datetime.now(timezone.utc)
+    db.flush()
+    row = StockEvent(kind="new" if ev["kind"] == "신상품" else "restock", product_id=product.id, variant_id=variant.id)
+    db.add(row)
+    db.commit()
+    return row
+
+
+def save_announcement(db, ev):
+    if db.scalar(select(Announcement).where(Announcement.guid == ev["handle"])):
+        return None
+    row = Announcement(feed_name=ev["store"], guid=ev["handle"], title=ev["title"][:300], url=ev["product_url"],
+                       franchise_code=(ev.get("franchises") or [None])[0])
+    db.add(row)
+    db.commit()
+    return row
+
+
+# ──────────────── 알림
+def deliver(db, ev, users, store_configs, now, event_id=None, announcement_id=None, sender=notifier.send):
+    """받을 사람마다 채널별 Notification 을 만들고 보냅니다. 보낸 건수를 돌려줌"""
+    text = monitor.format_message(ev)
+    sent = 0
+    for user in users:
+        sub = crud.user_subscriber(user)
+        if not monitor.wants_event(sub, ev, store_configs):
+            continue
+        quiet = monitor.in_quiet_hours(sub, now.astimezone())
+        for channel in notifier.channels_for(user):
+            exists = db.scalar(select(Notification).where(
+                Notification.user_id == user.id, Notification.channel == channel,
+                Notification.event_id == event_id if event_id else Notification.announcement_id == announcement_id))
+            if exists:
+                continue                                       # 같은 알림은 한 번만
+            n = Notification(event_id=event_id, announcement_id=announcement_id, user_id=user.id, channel=channel,
+                             text=text, status="held" if quiet else "pending")
+            db.add(n)
+            db.flush()
+            if not quiet:
+                ok = sender(channel, user, text)
+                n.status, n.sent_at = ("sent", datetime.now(timezone.utc)) if ok else ("failed", None)
+                sent += ok
+    db.commit()
+    return sent
+
+
+def retry_pending(db, now, sender=notifier.send):
+    """조용한 시간이 끝난 held 알림과, 1시간이 안 지난 failed 알림을 다시 보냅니다."""
+    rows = db.scalars(select(Notification).where(Notification.status.in_(["held", "failed"]))).all()
+    for n in rows:
+        age = now - aware(n.created_at)
+        user = db.get(User, n.user_id)
+        if (n.status == "failed" and age > FAILED_RETRY) or age > HELD_MAX:
+            n.status = "expired"
+            continue
+        if n.status == "held" and monitor.in_quiet_hours(crud.user_subscriber(user), now.astimezone()):
+            continue
+        if sender(n.channel, user, n.text):
+            n.status, n.sent_at = "sent", datetime.now(timezone.utc)
+    db.commit()
+
+
+# ──────────────── 한 회차
+def run_once(db, feeds=(), now=None, sender=notifier.send):
+    now = now or datetime.now(timezone.utc)
+    retry_pending(db, now, sender)
+    stores = crud.list_stores(db, only_enabled=True)
+    configs = [crud.store_config(s) for s in stores]
+    users = db.scalars(select(User)).all()
+    watched = set()
+    for user in users:
+        watched |= monitor.watch_list(crud.user_subscriber(user), configs)
+
+    total = 0
+    for store, cfg in zip(stores, configs):
+        key = f"store:{store.id}"
+        st = load_state(db, key)
+        events = []
+        try:
+            monitor.check_new_products(cfg, settings.monitor_contact, st, events)
+            monitor.check_watched(cfg, settings.monitor_contact, st,
+                                  {h for name, h in watched if name == store.name}, events)
+        except Exception as e:
+            monitor.log(f"{store.name}: 확인 중 오류 — {e} (이번 회차는 여기까지)")
+        save_state(db, key, st)
+        for ev in events:
+            row = save_event(db, store, ev)
+            total += deliver(db, ev, users, configs, now, event_id=row.id, sender=sender)
+        monitor.log(f"{store.name}: 이벤트 {len(events)}건")
+
+    st = load_state(db, "feeds")
+    events = []
+    monitor.check_feeds(list(feeds), settings.monitor_contact, st, events)
+    save_state(db, "feeds", st)
+    for ev in events:
+        row = save_announcement(db, ev)
+        if row:
+            total += deliver(db, ev, users, configs, now, announcement_id=row.id, sender=sender)
+    return total
+
+
+def default_feeds():
+    """감시할 공지 피드: monitor/config.json 이 있으면 그 파일, 없으면 예시 파일의 feeds"""
+    for name in ("config.json", "config.example.json"):
+        path = ROOT / "monitor" / name
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8")).get("feeds", [])
+    return []
+
+
+def main():
+    ap = argparse.ArgumentParser(description="콕알림 감시 워커 (DB 버전)")
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--interval", type=int, default=120)
+    args = ap.parse_args()
+    from .main import init_db
+    init_db()
+    feeds = default_feeds()
+    while True:
+        with SessionLocal() as db:
+            run_once(db, feeds)
+        if args.once:
+            break
+        time.sleep(max(60, args.interval) + random.uniform(0, 15))
+
+
+if __name__ == "__main__":
+    main()

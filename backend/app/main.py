@@ -1,0 +1,60 @@
+"""FastAPI 시작점 (수업 21: main.py).
+
+  uvicorn backend.app.main:app --reload
+  → http://127.0.0.1:8000          고객 화면 (frontend/prototype.html)
+  → http://127.0.0.1:8000/admin    관리자 화면 (frontend/admin.html)
+  → http://127.0.0.1:8000/docs     API 시험 (Swagger)
+"""
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import auth, routes, routes_admin, routes_orders
+from .database import Base, SessionLocal, engine
+from .seed import seed
+from .settings import ROOT, settings
+
+FRONTEND = ROOT / "frontend"
+
+
+def init_db():
+    """표가 없으면 만들고(create_all) 기본 데이터를 넣습니다.
+    (배포 후 표 구조를 바꿀 때는 Alembic 같은 '마이그레이션' 도구로 바꾸는 것이 안전 — 4단계 메모)"""
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        seed(db)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    init_db()                                   # 서버가 켜질 때 한 번
+    yield
+
+
+app = FastAPI(title="콕알림 API", version="0.2.0", lifespan=lifespan,
+              description="전 세계 캐릭터 굿즈 공식몰 입고 알림 + 구매대행")
+app.include_router(routes.router)
+app.include_router(auth.router)
+app.include_router(routes_orders.router)
+app.include_router(routes_admin.router)
+
+settings.upload_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(FRONTEND / "prototype.html")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page():
+    return FileResponse(FRONTEND / "admin.html")
+
+
+@app.get("/legal/{name}", include_in_schema=False)
+def legal(name: str):
+    page = {"terms": "terms.html", "privacy": "privacy.html"}.get(name)
+    return FileResponse(FRONTEND / page) if page else FileResponse(FRONTEND / "prototype.html")
