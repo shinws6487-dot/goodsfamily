@@ -1,0 +1,172 @@
+{
+  "_설명": "브랜드(작품)별 캐릭터 사전. 새 브랜드는 여기에 추가하면 코드를 고치지 않아도 됩니다. keywords 는 상품명·태그에서 찾을 말(일본어·영어·한국어 아무거나). 영어는 단어 단위로 찾고(MANG 이 Mango 에 걸리지 않게), 보통은 대소문자를 무시하지만 전부 대문자로 쓴 키워드(KOYA, BROWN)는 대소문자까지 같아야 합니다(색 이름 Brown 과 캐릭터 BROWN 구분). strip_prefixes 는 상품명 맨 앞의 브랜드명, strip_words 는 캐릭터가 아닌 매장·시리즈명, ignore_tags 는 모든 상품에 붙는 브랜드 태그. color 는 화면에서 쓰는 동그라미 색(공식 그림 대신).",
+
+  "chiikawa": {
+    "name_ko": "치이카와",
+    "strip_prefixes": ["ちいかわ ", "ちいかわの"],
+    "strip_words": ["ちいかわらんど", "ちいかわ飯店", "ちいかわカフェ", "ちいかわステーション", "ちいかわマーケット", "ちいかわ観光", "ちいかわKANSAI"],
+    "ignore_tags": ["ちいかわ"],
+    "characters": {
+      "chiikawa":  {"name_ko": "치이카와", "keywords": ["ちいかわ"],       "color": "#fff1f4"},
+      "hachiware": {"name_ko": "하치와레", "keywords": ["ハチワレ"],       "color": "#cfe6fb"},
+      "usagi":     {"name_ko": "우사기",   "keywords": ["うさぎ"],         "color": "#fff0b8"},
+      "momonga":   {"name_ko": "모몽가",   "keywords": ["モモンガ"],       "color": "#e6defa"},
+      "kurimanju": {"name_ko": "쿠리만쥬", "keywords": ["くりまんじゅう"], "color": "#f1d9bd"},
+      "rakko":     {"name_ko": "랏코",     "keywords": ["ラッコ"],         "color": "#dfe5ea"},
+      "shisa":     {"name_ko": "시사",     "keywords": ["シーサー"],       "color": "#ffd8b8"},
+      "furuhonya": {"name_ko": "후루혼야", "keywords": ["古本屋"],         "color": "#d6eed2"}
+    }
+  },
+
+  "nagano": {
+    "name_ko": "나가노 캐릭터즈",
+    "strip_prefixes": ["ナガノキャラクターズ "],
+    "strip_words": [],
+    "ignore_tags": [],
+    "characters": {
+      "kuma":       {"name_ko": "농담곰",       "keywords": ["くま", "KUMA"],  "color": "#f4f1ec"},
+      "pug":        {"name_ko": "퍼그",         "keywords": ["パグ"],          "color": "#f0dcc2"},
+      "azarashi":   {"name_ko": "물범",         "keywords": ["アザラシ"],      "color": "#e3ecf3"},
+      "mogura":     {"name_ko": "두더지 고로케", "keywords": ["もぐら"],        "color": "#ead9c9"},
+      "chupacabra": {"name_ko": "추파카브라",   "keywords": ["チュパカブラ"],  "color": "#dff0e1"}
+    }
+  },
+
+  "sanrio": {
+    "name_ko": "산리오",
+    "strip_prefixes": [],
+    "strip_words": [],
+    "ignore_tags": [],
+    "characters": {
+      "hello_kitty":       {"name_ko": "헬로키티",     "keywords": ["Hello Kitty", "ハローキティ", "헬로키티"],         "color": "#ffd6e0"},
+      "my_melody":         {"name_ko": "마이멜로디",   "keywords": ["My Melody", "マイメロディ", "마이멜로디"],         "color": "#ffe0ec"},
+      "kuromi":            {"name_ko": "쿠로미",       "keywords": ["Kuromi", "クロミ", "쿠로미"],                     "color": "#e2d7f5"},
+      "cinnamoroll":       {"name_ko": "시나모롤",     "keywords": ["Cinnamoroll", "シナモロール", "시나모롤"],         "color": "#d9efff"},
+      "pompompurin":       {"name_ko": "폼폼푸린",     "keywords": ["Pompompurin", "ポムポムプリン", "폼폼푸린"],       "color": "#fff1b8"},
+      "pochacco":          {"name_ko": "포차코",       "keywords": ["Pochacco", "ポチャッコ", "포차코"],               "color": "#e8f4ff"},
+      "keroppi":           {"name_ko": "케로피",       "keywords": ["Keroppi", "けろけろけろっぴ", "케로피"],          "color": "#d8f2d0"},
+      "badtz_maru":        {"name_ko": "배드바츠마루", "keywords": ["Badtz-Maru", "Badtz Maru", "バッドばつ丸"],      "color": "#e5e5ea"},
+      "little_twin_stars": {"name_ko": "키키라라",     "keywords": ["Little Twin Stars", "リトルツインスターズ"],      "color": "#fde3f6"},
+      "gudetama":          {"name_ko": "구데타마",     "keywords": ["Gudetama", "ぐでたま", "구데타마"],               "color": "#fff4c7"}
+    }
+  },
+
+  "tokidoki": {
+    "name_ko": "토키도키",
+    "strip_prefixes": [],
+    "strip_words": [],
+    "ignore_tags": [],
+    "characters": {
+      "unicorno":   {"name_ko": "유니코르노", "keywords": ["Unicorno"],   "color": "#fbe3ff"},
+      "mermicorno": {"name_ko": "메르미코르노", "keywords": ["Mermicorno"], "color": "#d8f4f4"},
+      "donutella":  {"name_ko": "도넛텔라",   "keywords": ["Donutella"],  "color": "#ffdfe8"},
+      "bambino":    {"name_ko": "밤비노",     "keywords": ["Bambino"],    "color": "#e9f0d6"}
+    }
+  },
+
+  "bt21": {
+    "name_ko": "BT21",
+    "strip_prefixes": [],
+    "strip_words": [],
+    "ignore_tags": [],
+    "characters": {
+      "koya":   {"name_ko": "코야",   "keywords": ["KOYA"],   "color": "#dbe4ff"},
+      "rj":     {"name_ko": "알제이", "keywords": ["RJ"],     "color": "#fff6ea"},
+      "shooky": {"name_ko": "슈키",   "keywords": ["SHOOKY"], "color": "#f3e2cf"},
+      "mang":   {"name_ko": "망",     "keywords": ["MANG"],   "color": "#e9e0f7"},
+      "chimmy": {"name_ko": "치미",   "keywords": ["CHIMMY"], "color": "#fff3c4"},
+      "tata":   {"name_ko": "타타",   "keywords": ["TATA"],   "color": "#ffd9de"},
+      "cooky":  {"name_ko": "쿠키",   "keywords": ["COOKY"],  "color": "#ffe1ef"},
+      "van":    {"name_ko": "반",     "keywords": ["VAN"],    "color": "#e4e7ec"}
+    }
+  },
+
+  "linefriends": {
+    "name_ko": "라인프렌즈",
+    "strip_prefixes": [],
+    "strip_words": ["LINE FRIENDS"],
+    "ignore_tags": [],
+    "characters": {
+      "brown":  {"name_ko": "브라운", "keywords": ["BROWN"],  "color": "#ecd9c6"},
+      "cony":   {"name_ko": "코니",   "keywords": ["CONY"],   "color": "#fafafa"},
+      "sally":  {"name_ko": "샐리",   "keywords": ["SALLY"],  "color": "#fff4b0"},
+      "minini": {"name_ko": "미니니", "keywords": ["minini"], "color": "#ffe6f0"}
+    }
+  },
+
+  "pokemon": {
+    "name_ko": "포켓몬",
+    "strip_prefixes": [],
+    "strip_words": ["ポケモンセンター", "Pokémon Center", "Pokemon Center"],
+    "ignore_tags": [],
+    "characters": {
+      "pikachu":  {"name_ko": "피카츄",   "keywords": ["ピカチュウ", "Pikachu"],  "color": "#fff3a8"},
+      "eevee":    {"name_ko": "이브이",   "keywords": ["イーブイ", "Eevee"],      "color": "#f1dcc0"},
+      "snorlax":  {"name_ko": "잠만보",   "keywords": ["カビゴン", "Snorlax"],    "color": "#d7e6ea"},
+      "psyduck":  {"name_ko": "고라파덕", "keywords": ["コダック", "Psyduck"],    "color": "#fff0b0"},
+      "gengar":   {"name_ko": "팬텀",     "keywords": ["ゲンガー", "Gengar"],     "color": "#e2d6f2"},
+      "mimikyu":  {"name_ko": "따라큐",   "keywords": ["ミミッキュ", "Mimikyu"],  "color": "#fbf0cf"}
+    }
+  },
+
+  "popmart": {
+    "name_ko": "팝마트",
+    "strip_prefixes": ["POP MART "],
+    "strip_words": ["THE MONSTERS"],
+    "ignore_tags": ["POP MART"],
+    "characters": {
+      "labubu":     {"name_ko": "라부부",     "keywords": ["Labubu", "ラブブ", "라부부"],  "color": "#f6dccf"},
+      "skullpanda": {"name_ko": "스컬판다",   "keywords": ["Skullpanda"],                "color": "#e4e4ec"},
+      "crybaby":    {"name_ko": "크라이베이비", "keywords": ["Crybaby", "CRYBABY"],       "color": "#ffdbe6"},
+      "hirono":     {"name_ko": "히로노",     "keywords": ["Hirono"],                    "color": "#e6e1d8"},
+      "molly":      {"name_ko": "몰리",       "keywords": ["Molly", "MOLLY"],            "color": "#fde1d6"},
+      "dimoo":      {"name_ko": "디무",       "keywords": ["Dimoo", "DIMOO"],            "color": "#dbeafb"}
+    }
+  },
+
+  "jellycat": {
+    "name_ko": "젤리캣",
+    "strip_prefixes": [],
+    "strip_words": [],
+    "ignore_tags": ["Jellycat"],
+    "characters": {
+      "bunny":       {"name_ko": "버니",         "keywords": ["Bunny"],            "color": "#f3e6da"},
+      "bartholomew": {"name_ko": "바솔로뮤 베어", "keywords": ["Bartholomew"],      "color": "#ead3b8"},
+      "amuseable":   {"name_ko": "어뮤저블",     "keywords": ["Amuseable", "Amuseables"], "color": "#fff0d0"}
+    }
+  },
+
+  "smiski": {
+    "name_ko": "스미스키",
+    "strip_prefixes": [],
+    "strip_words": [],
+    "ignore_tags": [],
+    "characters": {
+      "smiski": {"name_ko": "스미스키", "keywords": ["Smiski", "SMISKI", "スミスキー"], "color": "#e3f5d4"}
+    }
+  },
+
+  "sonnyangel": {
+    "name_ko": "소니엔젤",
+    "strip_prefixes": [],
+    "strip_words": [],
+    "ignore_tags": [],
+    "characters": {
+      "sonny_angel": {"name_ko": "소니엔젤", "keywords": ["Sonny Angel", "ソニーエンジェル"], "color": "#ffe7d6"},
+      "hipper":      {"name_ko": "히퍼",     "keywords": ["Hipper", "HIPPERS"],             "color": "#e0eefc"}
+    }
+  },
+
+  "sanx": {
+    "name_ko": "산엑스",
+    "strip_prefixes": [],
+    "strip_words": [],
+    "ignore_tags": [],
+    "characters": {
+      "rilakkuma":   {"name_ko": "리락쿠마",   "keywords": ["リラックマ", "Rilakkuma"],     "color": "#f1d9b5"},
+      "korilakkuma": {"name_ko": "코리락쿠마", "keywords": ["コリラックマ", "Korilakkuma"], "color": "#fdf6f0"},
+      "kiiroitori":  {"name_ko": "키이로이토리", "keywords": ["キイロイトリ", "Kiiroitori"], "color": "#fff3a0"},
+      "sumikko":     {"name_ko": "스밋코구라시", "keywords": ["すみっコぐらし", "Sumikko"], "color": "#e8f2e0"}
+    }
+  }
+}

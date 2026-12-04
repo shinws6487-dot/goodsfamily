@@ -3,128 +3,284 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>콕알림 프로토타입</title>
+<title>콕알림 — 전 세계 최애 굿즈 입고 알림</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE 다정하고 빠른 굿즈 덕질 도우미 / IDEA 굿즈샵 진열대 앞 '입고 알림판' / PICTURE 실제로 눌러지는 알림 피드와 비용 계산기
-   COLOUR 딸기우유 분홍 바탕, 진한 자두색 글자, 딸기 빨강 강조, 하늘색 보조 / TYPE Jua 제목 + Noto Sans KR 본문 / LAYOUT 탭 3개, 왼쪽 설정·오른쪽 결과 */
-:root{color-scheme:light dark;--bg:light-dark(#fff4f6,#1d1620);--card:light-dark(#ffffff,#2a2030);--ink:light-dark(#2b2230,#f6eef3);--mute:light-dark(#76687a,#b9a9bd);--line:light-dark(#f1d6dd,#43344a);--acc:light-dark(#e2405f,#ff7a93);--sky:light-dark(#2f8fc0,#8fd0ee);--soft:light-dark(#ffe3ea,#3a2734);--ok:light-dark(#1f8a5b,#6fd6a4)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* ─────────────────────────────────────────────────────────────
+   콕알림 프로토타입 — "귀엽뽀짝 핑크"
+   주요 사용자: 캐릭터 굿즈를 모으는 여성 팬
+   느낌: 딸기우유 · 사탕 스티커 · 리본. 둥근 모서리와 살짝 아래로 떨어진 그림자로 '스티커' 느낌
+   저작권: 캐릭터 그림·로고는 넣지 않고 색 동그라미 + 이름으로만 표현 (CLAUDE.md 원칙)
+   ───────────────────────────────────────────────────────────── */
+:root{
+  color-scheme:light;
+  --bg:#fff4f8;          /* 딸기우유 바탕 */
+  --dot:#ffd6e5;         /* 바탕 물방울 */
+  --card:#ffffff;
+  --line:#ffd3e3;        /* 카드 테두리 */
+  --shadow:#ffe1ec;      /* 스티커 그림자 */
+  --ink:#4a2a3b;         /* 자두색 글자 */
+  --mute:#8c6878;
+  --berry:#e0357a;       /* 버튼·강조 (흰 글자와 대비 5:1 이상) */
+  --pink:#ff8fb7;
+  --soft:#ffe6ef;        /* 연분홍 면 */
+  --lilac:#efe6ff;
+  --mint:#dff7ef;
+  --butter:#fff4c9;
+  --sky:#e3f1ff;
+  --ok:#1d8a63;
+  --r:26px;
+}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.big{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
-.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px)}.wrap{max-width:1240px;margin:auto}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;
+  background:var(--bg) radial-gradient(var(--dot) 1.6px,transparent 1.7px) 0 0/24px 24px}
+h1,h2,h3,.cute{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.15;margin:0;text-wrap:balance}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 14px}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
-.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button{cursor:pointer;min-height:44px;border-radius:999px;border:2px solid var(--line);background:var(--card);padding:0 16px;transition:transform .15s,box-shadow .15s}
+button:hover{transform:translateY(-1px)}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--berry);outline-offset:3px}
+.pri{background:var(--berry);border-color:var(--berry);color:#fff;font-weight:700;box-shadow:0 4px 0 #b8245f}
+.pri:active{box-shadow:0 1px 0 #b8245f}
+.wrap{max-width:1200px;margin:auto;padding:0 max(4vw,14px)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:0 8px 0 var(--shadow)}
 .note{font-size:13px;color:var(--mute)}
-.card{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:18px}
+.dot{width:20px;height:20px;border-radius:50%;flex:none;border:2px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ── 머리 ── */
+header{padding:22px 0 8px}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.logo svg{width:46px;height:46px;flex:none}
+.logo h1{font-size:clamp(30px,4.6vw,42px);letter-spacing:-.5px}
+.logo h1 span{color:var(--berry)}
+.logo small{display:block;font-family:"Noto Sans KR";font-size:13px;color:var(--mute);margin-top:2px}
+nav{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:5px}
+nav button{border:0;font-weight:700;min-height:40px}
+nav button[aria-selected=true]{background:var(--berry);color:#fff}
+.badge{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:99px;background:var(--pink);color:#4a0f27;font-size:12px;padding:0 6px;margin-left:6px}
+nav button[aria-selected=true] .badge{background:#fff;color:var(--berry)}
+
+.hero{margin:18px 0 6px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:center}
+.hero h2{font-size:clamp(28px,4vw,44px)}
+.hero h2 em{font-style:normal;color:var(--berry);background:linear-gradient(transparent 62%,var(--soft) 62%)}
+.hero p{margin:10px 0 0;color:var(--mute);max-width:52ch}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:14px 10px;text-align:center;box-shadow:0 6px 0 var(--shadow)}
+.stat b{display:block;font-family:Jua;font-size:30px;font-weight:400;color:var(--berry);line-height:1}
+.stat span{font-size:13px;color:var(--mute)}
+.stat:nth-child(2) b{color:#7c4dcc}.stat:nth-child(3) b{color:var(--ok)}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+
+section{padding:18px 0 40px}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.side{display:grid;gap:20px}
+.card h3{font-size:22px;display:flex;align-items:center;gap:8px}
+.card h3 .ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:16px;background:var(--soft)}
+
+/* ── 브랜드·캐릭터 고르기 ── */
+.brands{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.brands button{min-height:36px;font-size:14px;padding:0 12px;font-weight:700}
+.brands button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;gap:8px;align-items:center;padding:0 14px 0 8px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--soft);border-color:var(--berry);font-weight:700}
+.chip[aria-pressed=true]::after{content:"♥";color:var(--berry)}
+.all{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:18px;background:var(--lilac);font-size:14px}
+.switch{position:relative;width:52px;height:30px;border-radius:99px;border:0;background:#d9cde6;padding:0;min-height:0}
+.switch::before{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px #0003}
+.switch[aria-checked=true]{background:var(--berry)}.switch[aria-checked=true]::before{left:26px}
+.mine{margin-top:12px;font-size:13px;color:var(--mute)}
+.mine b{color:var(--ink)}
+
+/* ── 공식몰 ── */
+.stores{display:grid;gap:8px;margin-top:12px}
+.store{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:16px;border:2px solid var(--line);cursor:pointer}
+.store input{width:20px;height:20px;accent-color:var(--berry)}
+.store .meta{flex:1;display:flex;flex-direction:column;line-height:1.3}
+.store small{font-size:12px;color:var(--mute)}
+.ctry{display:inline-block;font-size:11px;font-weight:700;color:var(--berry);background:var(--soft);border-radius:8px;padding:1px 6px;white-space:nowrap}
+.cur{font-family:Jua;font-size:13px;background:var(--butter);border-radius:8px;padding:2px 8px}
+.store:has(input:checked){background:#fff9fb;border-color:var(--pink)}
+label.sw{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+label.sw input{width:20px;height:20px;accent-color:var(--berry)}
+
+/* ── 찜 ── */
+.wish form{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.wish input{flex:1 1 220px;min-height:46px;border:2px solid var(--line);border-radius:999px;padding:0 16px;background:#fff9fb}
+.err{color:var(--berry);font-size:13px;min-height:1.2em;margin:6px 4px 0}
+.wishes{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.wishes li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--mint)}
+.wishes li .meta{flex:1;line-height:1.3;overflow-wrap:anywhere}
+.wishes li small{display:block;font-size:12px;color:var(--mute)}
+.wishes button{min-height:34px;padding:0 12px;font-size:13px}
+.wishes .zzz{font-size:12px;background:#fff;border-radius:99px;padding:2px 8px;white-space:nowrap}
+
+/* ── 입고 피드 ── */
+.feedhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:28px 0 12px}
+.feedhead h3{font-size:clamp(24px,3vw,30px)}
+.feed{display:grid;gap:14px}
+.item{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px;border-radius:24px;background:var(--card);border:2px solid var(--line);box-shadow:0 6px 0 var(--shadow);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.item.mine-item{border-color:var(--pink);box-shadow:0 6px 0 #ffc6da}
+@keyframes pop{from{transform:scale(.96) translateY(-6px);opacity:0}}
+.thumb{width:72px;height:72px;border-radius:22px;display:grid;place-items:center;text-align:center;font-family:Jua;font-size:14px;line-height:1.1;padding:6px;color:#3d2431;position:relative}
+.thumb::after{content:"";position:absolute;right:-4px;top:-4px;width:18px;height:18px;border-radius:50%;background:var(--berry);border:3px solid #fff;display:none}
+.item.mine-item .thumb::after{display:block}
+.kind{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin-right:6px}
+.k-re{background:var(--butter);color:#6b4b00}.k-new{background:var(--lilac);color:#5a32a3}
+.item h4{margin:4px 0 2px;font-size:16px}
+.item .orig{font-size:13px;color:var(--mute)}
+.price{font-size:14px;margin-top:4px}.price b{font-size:16px}.price .lim{color:var(--berry);font-weight:700}
+.acts{display:flex;flex-direction:column;gap:6px}
+.acts a,.acts button{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:999px;font-size:14px;font-weight:700;text-decoration:none;padding:0 14px;white-space:nowrap}
+.acts a{background:var(--berry);color:#fff;border:2px solid var(--berry)}
+@media(max-width:600px){.item{grid-template-columns:56px minmax(0,1fr)}.thumb{width:56px;height:56px;font-size:12px}.acts{grid-column:1/-1;flex-direction:row}.acts>*{flex:1}}
+.empty{text-align:center;padding:40px 16px;border:2px dashed var(--pink);border-radius:24px;color:var(--mute);background:#fffafc}
+
+/* ── 알림 말풍선 ── */
+#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);width:min(430px,92vw);z-index:9;background:#fff;border:2px solid var(--pink);border-radius:24px;padding:14px 16px 14px 60px;box-shadow:0 12px 30px #e0357a33;transition:transform .4s cubic-bezier(.2,1.4,.4,1)}
+#toast.on{transform:translate(-50%,0)}
+#toast svg{position:absolute;left:14px;top:14px;width:34px;height:34px}
+#toast b{display:block;font-family:Jua;font-size:19px;font-weight:400;color:var(--berry)}
+#toast a{color:var(--berry);font-weight:700}
+
+/* ── 구매대행 ── */
+.fgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:22px;align-items:start}
+@media(max-width:900px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;padding:0;margin:0 0 22px}
+legend{font-family:Jua;font-size:22px;margin-bottom:10px;padding:0;display:flex;align-items:center;gap:8px}
+legend span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--berry);color:#fff;font-size:16px}
+.f{display:grid;gap:4px;margin-bottom:12px}.f label{font-size:14px;font-weight:700}
+.f input,.f select{width:100%;min-height:46px;font-size:16px;border:2px solid var(--line);border-radius:16px;padding:10px 14px;background:#fff9fb}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.eng{background:var(--lilac);border-radius:18px;padding:12px 14px;font-size:15px;overflow-wrap:anywhere}
+.sum{position:sticky;top:14px}
+.sum .big{font-family:Jua;font-size:clamp(40px,5vw,54px);color:var(--berry);line-height:1.1}
+.lines{width:100%;border-collapse:collapse;margin:12px 0}.lines td{padding:8px 0;border-bottom:2px dotted var(--line)}.lines td+td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.warn{background:var(--butter);color:#4d3a00;border-radius:16px;padding:10px 12px;font-size:14px;margin:10px 0}
+.route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin:12px 0}
+.route span{background:var(--soft);border-radius:99px;padding:4px 10px}
+
+/* ── 내 신청 ── */
+.ord{display:grid;gap:16px}
+.steps{display:flex;gap:4px;margin:14px 0 10px;overflow-x:auto;padding:0 0 4px}
+.steps li{list-style:none;flex:1 0 74px;text-align:center;font-size:12px;color:var(--mute)}
+.steps li::before{content:"";display:block;height:10px;border-radius:9px;background:var(--soft);margin-bottom:6px}
+.steps li.done{color:var(--ink);font-weight:700}.steps li.done::before{background:linear-gradient(90deg,var(--pink),var(--berry))}
+.ohead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.ohead h3{font-size:20px}
+footer{text-align:center;padding:10px 0 40px;font-size:13px;color:var(--mute)}
+footer a{color:var(--mute)}
+/* ── 로그인 (서버에 연결됐을 때만 보임) ── */
+.acct{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.acct a,.acct button{min-height:38px;display:inline-flex;align-items:center;border-radius:999px;padding:0 14px;font-weight:700;text-decoration:none;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.acct .kakao{background:#fee500;border-color:#fee500;color:#191600}
+.live{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:700;color:var(--ok);background:var(--mint);border-radius:99px;padding:3px 10px}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.store.off{opacity:.55;cursor:default}
+.ostat{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 10px;background:var(--lilac);color:#5a32a3}
 </style>
 </head>
 <body>
 
-<style>
-header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
-header h1{font-size:clamp(32px,5vw,48px)}header h1 span{color:var(--acc)}
-header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
-nav{display:flex;gap:6px;flex-wrap:wrap}
-nav button{border-radius:999px;font-weight:700}nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.badge{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;padding:0 6px;margin-left:6px}
-</style>
-<div class="band" style="padding-bottom:0"><div class="wrap">
-<header>
-  <div><h1>콕<span>알림</span></h1>
-  <p>해외 공식몰에 좋아하는 캐릭터 굿즈가 다시 들어오면 바로 알려 주고, 원하면 일본 구매부터 한국 집 앞까지 대신 처리해 드려요.</p></div>
-  <nav role="tablist">
-    <button role="tab" id="t-alert" aria-selected="true" data-tab="alert">재입고 알림</button>
-    <button role="tab" id="t-buy" aria-selected="false" data-tab="buy">구매대행 신청</button>
-    <button role="tab" id="t-orders" aria-selected="false" data-tab="orders">내 신청<span class="badge" id="ordCount">0</span></button>
-  </nav>
-</header>
-</div></div>
+<!-- 리본 아이콘(직접 그린 도형, 캐릭터 그림 아님) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bow" viewBox="0 0 48 48">
+    <path d="M24 22 C14 10 4 12 5 22 C6 32 16 32 24 26Z" fill="#ff8fb7" stroke="#e0357a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M24 22 C34 10 44 12 43 22 C42 32 32 32 24 26Z" fill="#ff8fb7" stroke="#e0357a" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M21 26 L16 40 L21 37 L24 41 L24 27Z M27 26 L32 40 L27 37 L24 41 L24 27Z" fill="#ffb3cd" stroke="#e0357a" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="24" cy="24" r="5" fill="#e0357a"/>
+    <circle cx="11" cy="20" r="2" fill="#fff"/><circle cx="37" cy="20" r="2" fill="#fff"/>
+  </symbol>
+</svg>
 
-<style>
-.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
-@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
-.chip{display:inline-flex;gap:8px;align-items:center;border-radius:999px;padding:0 14px 0 8px}
-.dot{width:22px;height:22px;border-radius:50%;border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);flex:none}
-.chip[aria-pressed=true]{background:var(--soft);border-color:var(--acc);font-weight:700}
-.chip[aria-pressed=true]::after{content:"🔔";font-size:13px}
-.side h2{font-size:24px}.side h3{font-size:18px;margin-top:18px}
-label.sw{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
-label.sw input{width:20px;height:20px;accent-color:var(--acc)}
-.feedhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
-.feedhead h2{font-size:clamp(26px,3vw,34px)}
-.feed{display:grid;gap:12px}
-.item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--card);border:1.5px solid var(--line);animation:pop .5s ease}
-.item.mine{border-color:var(--acc);box-shadow:0 6px 0 -2px var(--soft)}
-@keyframes pop{from{transform:translateY(-8px);opacity:0}}
-.thumb{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-family:Jua;font-size:13px;text-align:center;line-height:1.1;padding:4px;color:#2b2230}
-.kind{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:6px}
-.k-re{background:#ffe08a;color:#5a4200}.k-new{background:#bfe7ff;color:#0c4a6e}
-.item h4{margin:4px 0 2px;font-size:16px;font-weight:700}.item .jp{font-size:13px;color:var(--mute)}
-.meta{font-size:13px;color:var(--mute);margin-top:4px}.meta b{color:var(--ink);white-space:nowrap}
-.acts{display:flex;flex-direction:column;gap:6px}
-.acts a,.acts button{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:12px;font-size:14px;font-weight:700;text-decoration:none;padding:0 12px;white-space:nowrap}
-.acts a{background:var(--acc);color:#fff}
-@media(max-width:560px){.item{grid-template-columns:52px minmax(0,1fr)}.thumb{width:52px;height:52px}.acts{grid-column:1/-1;flex-direction:row}.acts>*{flex:1}}
-.empty{text-align:center;padding:40px 16px;border:2px dashed var(--line);border-radius:18px;color:var(--mute)}
-#toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);width:min(420px,92vw);z-index:9;background:var(--ink);color:var(--bg);border-radius:18px;padding:14px 16px;box-shadow:0 10px 30px #0004;transition:transform .35s}
-#toast.on{transform:translate(-50%,0)}#toast b{display:block;font-family:Jua;font-size:18px;font-weight:400}#toast a{color:inherit;font-weight:700}
-</style>
-<section class="band" id="p-alert" role="tabpanel"><div class="wrap grid">
-  <aside class="card side">
-    <h2>어떤 아이를 기다려요?</h2>
-    <p class="note" style="margin:6px 0 0">누른 캐릭터 굿즈가 입고되면 바로 알림을 보내요.</p>
-    <div class="chips" id="chips"></div>
-    <h3>지켜볼 공식몰</h3>
-    <div id="stores"></div>
-    <h3>알림 받는 곳</h3>
-    <label class="sw"><input type="checkbox" id="ch-discord" checked> 디스코드</label>
-    <label class="sw"><input type="checkbox" id="ch-telegram"> 텔레그램 <span class="note">(준비 중)</span></label>
-    <label class="sw"><input type="checkbox" disabled> 웹 푸시 · 카카오 알림톡 <span class="note">(나중에)</span></label>
-    <label class="sw"><input type="checkbox" id="ch-quiet"> 밤 12시~오전 7시 조용히</label>
-  </aside>
+<header><div class="wrap">
+  <div class="top">
+    <a class="logo" href="#"><svg aria-hidden="true"><use href="#bow"/></svg>
+      <div><h1>콕<span>알림</span></h1><small>전 세계 최애 굿즈 입고 알림 · 구매대행</small></div></a>
+    <nav role="tablist" aria-label="메뉴">
+      <button role="tab" aria-selected="true" data-tab="alert">♥ 입고 알림</button>
+      <button role="tab" aria-selected="false" data-tab="buy">구매대행 신청</button>
+      <button role="tab" aria-selected="false" data-tab="orders">내 신청<span class="badge" id="ordCount">0</span></button>
+    </nav>
+    <div class="acct" id="acct" hidden></div>
+  </div>
+  <div class="hero">
+    <div>
+      <h2>오늘도 <em>최애 굿즈</em>,<br>절대 놓치지 말자!</h2>
+      <p>일본·미국 공식몰에 좋아하는 캐릭터 신상품이 올라오거나, 찜한 상품이 다시 들어오면 바로 알려 드려요. 결제 버튼은 언제나 내가 직접 눌러요.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</div></header>
+
+<!-- ───────────── 입고 알림 ───────────── -->
+<section id="p-alert" role="tabpanel"><div class="wrap grid">
+  <div class="side">
+    <div class="card">
+      <h3><span class="ico" aria-hidden="true">💗</span>최애 캐릭터 고르기</h3>
+      <p class="note" style="margin:6px 0 0">고른 캐릭터의 <b>신상품</b>이 올라오면 알려 드려요.</p>
+      <div class="brands" id="brands" role="group" aria-label="브랜드"></div>
+      <div class="chips" id="chips" role="group" aria-label="캐릭터"></div>
+      <div class="all" id="allRow">
+        <span id="allLabel"></span>
+        <button class="switch" id="allSwitch" role="switch" aria-checked="false"><span class="sr">브랜드 전체 구독</span></button>
+      </div>
+      <p class="mine" id="mine"></p>
+    </div>
+
+    <div class="card">
+      <h3><span class="ico" aria-hidden="true">🛍</span>지켜볼 공식몰</h3>
+      <div class="stores" id="stores"></div>
+      <p class="note" style="margin:10px 0 0">더 많은 공식몰(산리오 일본, 포켓몬센터, 팝마트 …)은 준비 중이에요.</p>
+    </div>
+
+    <div class="card">
+      <h3><span class="ico" aria-hidden="true">🔔</span>알림 받는 곳</h3>
+      <label class="sw"><input type="checkbox" checked> 디스코드</label>
+      <label class="sw"><input type="checkbox" id="tg" disabled> 텔레그램 <span class="note">(봇에게 /start 를 보내면 연결돼요)</span></label>
+      <label class="sw"><input type="checkbox" disabled> 웹 푸시 · 카카오 알림톡 <span class="note">(나중에)</span></label>
+      <label class="sw"><input type="checkbox" id="quiet"> 밤 12시~아침 7시는 조용히</label>
+    </div>
+  </div>
+
   <div>
+    <div class="card wish">
+      <h3><span class="ico" aria-hidden="true" style="background:var(--mint)">✨</span>찜하고 재입고 기다리기</h3>
+      <p class="note" style="margin:6px 0 0">품절된 상품 주소를 붙여 넣으면, 다시 들어올 때 알려 드려요.</p>
+      <form id="wishForm" novalidate>
+        <label class="sr" for="wishUrl">상품 주소</label>
+        <input id="wishUrl" inputmode="url" placeholder="https://chiikawamarket.jp/products/…">
+        <button class="pri">찜하기 ♥</button>
+      </form>
+      <p class="err" id="wishErr" role="alert"></p>
+      <ul class="wishes" id="wishes"></ul>
+    </div>
+
     <div class="feedhead">
-      <h2>방금 들어온 굿즈</h2>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <label class="sw" style="min-height:44px"><input type="checkbox" id="onlyMine"> 내 캐릭터만</label>
-        <button id="sim">입고 상황 흉내내기</button>
+      <h3>방금 들어온 굿즈</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label class="sw"><input type="checkbox" id="onlyMine"> 내 알림만</label>
+        <button id="sim">✨ 입고 흉내내기</button>
       </div>
     </div>
     <div class="feed" id="feed"></div>
-    <p class="note">예시 데이터입니다. 실제 서비스에서는 감시 서버(monitor.py)가 공식몰 상품 목록을 1~2분마다 확인해 이 목록을 채웁니다. '공식몰에서 보기'는 공식몰 검색 결과로 연결됩니다.</p>
+    <p class="note" id="feedNote">예시 데이터예요. 실제 서비스에서는 감시기(monitor.py)가 공식몰 사이트맵과 찜한 상품을 1~2분마다 확인해 이 목록을 채워요. 원화 금액은 아래 구매대행 탭의 환율로 계산한 대략적인 값이에요.</p>
   </div>
 </div></section>
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast" role="status" aria-live="polite"><svg aria-hidden="true"><use href="#bow"/></svg><div id="toastBody"></div></div>
 
-<style>
-.fgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px;align-items:start}
-@media(max-width:900px){.fgrid{grid-template-columns:minmax(0,1fr)}}
-fieldset{border:0;padding:0;margin:0 0 22px}legend{font-family:Jua;font-size:22px;margin-bottom:10px;padding:0}
-.f{display:grid;gap:4px;margin-bottom:12px}.f label{font-size:14px;font-weight:700}
-.f input,.f select,.f textarea{width:100%;min-height:46px;font-size:16px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.err{color:var(--acc);font-size:13px;min-height:1em}
-.eng{background:var(--soft);border-radius:14px;padding:12px 14px;font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
-.eng code{font-size:14px}
-.sum{position:sticky;top:12px}
-.sum .big{font-size:clamp(38px,5vw,52px);color:var(--acc)}
-.lines{width:100%;border-collapse:collapse;margin:12px 0}.lines td{padding:7px 0;border-bottom:1px dashed var(--line)}.lines td+td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.warn{background:#fff0c2;color:#4d3a00;border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
-.route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin:12px 0}
-.route span{background:var(--soft);border-radius:99px;padding:4px 10px}
-</style>
-<section class="band" id="p-buy" role="tabpanel" hidden><div class="wrap fgrid">
+<!-- ───────────── 구매대행 신청 ───────────── -->
+<section id="p-buy" role="tabpanel" hidden><div class="wrap fgrid">
   <form class="card" id="form" novalidate>
     <fieldset>
-      <legend>1. 어떻게 맡길까요?</legend>
+      <legend><span>1</span>어떻게 맡길까요?</legend>
       <div class="seg" id="mode">
         <button type="button" data-v="buy" aria-pressed="true">구매대행 — 대신 사 주세요</button>
         <button type="button" data-v="ship" aria-pressed="false">배송대행 — 제가 사서 창고로 보낼게요</button>
@@ -132,17 +288,18 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend{font-family:Jua;font-size:22p
       <p class="note" id="modeNote"></p>
     </fieldset>
     <fieldset>
-      <legend>2. 상품</legend>
-      <div class="f"><label for="url">상품 링크 (공식몰에 없는 상품도 링크만 있으면 요청 가능)</label><input id="url" inputmode="url" placeholder="https://chiikawamarket.jp/products/…"></div>
-      <div class="f"><label for="pname">상품 이름</label><input id="pname" placeholder="예: 우사기 마스코트"></div>
+      <legend><span>2</span>상품</legend>
+      <div class="f"><label for="url">상품 링크 (공식몰에 없는 상품도 링크만 있으면 요청 가능)</label><input id="url" inputmode="url" placeholder="https://www.sanrio.com/products/…"></div>
+      <div class="f"><label for="pname">상품 이름</label><input id="pname" placeholder="예: 쿠로미 인형"></div>
       <div class="row">
-        <div class="f"><label for="yen">상품 가격 (엔, 세금 포함)</label><input id="yen" type="number" min="0" inputmode="numeric" value="1980"></div>
+        <div class="f"><label for="cur">통화</label><select id="cur"><option value="JPY">일본 엔 (¥)</option><option value="USD">미국 달러 ($)</option></select></div>
+        <div class="f"><label for="price">상품 가격</label><input id="price" type="number" min="0" step="0.01" inputmode="decimal" value="1980"></div>
         <div class="f"><label for="qty">수량</label><input id="qty" type="number" min="1" max="10" value="1"></div>
         <div class="f"><label for="kg">예상 무게</label><select id="kg"><option value=".5">0.5kg 이하 (키링·뱃지)</option><option value="1" selected>1kg 이하 (작은 인형)</option><option value="2">2kg 이하 (큰 인형)</option><option value="3">3kg 이하</option></select></div>
       </div>
     </fieldset>
     <fieldset>
-      <legend>3. 한국에서 받는 분</legend>
+      <legend><span>3</span>한국에서 받는 분</legend>
       <div class="row">
         <div class="f"><label for="name">이름</label><input id="name" value="홍길동" autocomplete="name"></div>
         <div class="f"><label for="tel">휴대전화</label><input id="tel" inputmode="tel" value="010-1234-5678" autocomplete="tel"></div>
@@ -153,13 +310,15 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend{font-family:Jua;font-size:22p
       </div>
       <div class="f"><label for="addr2">상세 주소</label><input id="addr2" value="3층"></div>
       <div class="f"><label for="pccc">개인통관고유부호</label><input id="pccc" placeholder="P로 시작하는 13자리" maxlength="13" autocomplete="off"><span class="err" id="pcccErr"></span></div>
-      <p class="note" style="margin-top:-4px">이름·주소는 예시입니다. 통관고유부호는 매년 갱신해야 하고, 배송지 우편번호와 일치하는지 세관이 확인해요.</p>
+      <p class="note" style="margin-top:-4px">이름·주소는 예시예요. 통관고유부호는 매년 갱신해야 하고, 배송지 우편번호와 일치하는지 세관이 확인해요.</p>
       <div class="eng" id="eng"></div>
     </fieldset>
-    <button class="pri" style="width:100%">신청하기</button>
+    <label class="sw" style="margin-bottom:6px"><input type="checkbox" id="agree"> <span>해외 창고·국제 배송사에 받는 분 정보를 넘기는 데 동의해요 (<a href="/legal/privacy" target="_blank" rel="noopener">개인정보처리방침</a>)</span></label>
+    <p class="err" id="formErr" role="alert"></p>
+    <button class="pri" style="width:100%">신청하기 ♥</button>
   </form>
   <aside class="card sum">
-    <h2 style="font-size:22px">예상 결제 금액</h2>
+    <h3>예상 결제 금액</h3>
     <div class="big" id="total">-</div>
     <table class="lines"><tbody id="lines"></tbody></table>
     <div id="dutyWarn"></div>
@@ -168,139 +327,440 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend{font-family:Jua;font-size:22p
       <div class="f"><label for="jpy">환율 (1엔 =)</label><input id="jpy" type="number" step=".01" value="9.30"></div>
       <div class="f"><label for="usd">환율 (1달러 =)</label><input id="usd" type="number" step="1" value="1450"></div>
     </div>
-    <p class="note">환율·수수료·국제배송비는 예시 값입니다. 관세는 품목마다 다르므로 실제 금액은 통관 때 정해져요.</p>
+    <p class="note">환율·수수료·배송비는 예시 값이에요. 관세는 품목마다 달라서 실제 금액은 통관 때 정해져요.</p>
   </aside>
 </div></section>
 
-<style>
-.ord{display:grid;gap:14px}
-.steps{display:flex;gap:4px;margin:12px 0 8px;overflow-x:auto;padding-bottom:4px}
-.steps li{list-style:none;flex:1 0 74px;text-align:center;font-size:12px;color:var(--mute)}
-.steps li::before{content:"";display:block;height:8px;border-radius:9px;background:var(--line);margin-bottom:6px}
-.steps li.done{color:var(--ink);font-weight:700}.steps li.done::before{background:var(--acc)}
-.steps{padding-left:0}
-.ohead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
-.ohead h3{font-size:20px}
-</style>
-<section class="band" id="p-orders" role="tabpanel" hidden><div class="wrap">
-  <h2 style="font-size:clamp(26px,3vw,34px);margin-bottom:14px">내 신청</h2>
+<!-- ───────────── 내 신청 ───────────── -->
+<section id="p-orders" role="tabpanel" hidden><div class="wrap">
+  <h2 style="font-size:clamp(26px,3vw,34px);margin-bottom:16px">내 신청</h2>
   <div class="ord" id="orders"></div>
 </div></section>
 
+<footer>콕알림 · 캐릭터 그림 대신 색 동그라미로 표현했어요 · 상품 사진과 구매는 각 공식몰에서 · <a href="/legal/terms">이용약관</a> · <a href="/legal/privacy">개인정보처리방침</a></footer>
+
 <script>
-{
-const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+/* ────────────────────────────────────────────────
+   데이터 (monitor/franchises.json, monitor/config.example.json 과 같은 내용을 줄여 담음)
+   ──────────────────────────────────────────────── */
+const BRANDS = {
+  chiikawa: {name: "치이카와", chars: {chiikawa:["치이카와","#fff1f4"], hachiware:["하치와레","#cfe6fb"], usagi:["우사기","#fff0b8"], momonga:["모몽가","#e6defa"], kurimanju:["쿠리만쥬","#f1d9bd"], rakko:["랏코","#dfe5ea"], shisa:["시사","#ffd8b8"], furuhonya:["후루혼야","#d6eed2"]}},
+  nagano:   {name: "나가노 캐릭터즈", chars: {kuma:["농담곰","#f4f1ec"], pug:["퍼그","#f0dcc2"], azarashi:["물범","#e3ecf3"], mogura:["두더지 고로케","#ead9c9"], chupacabra:["추파카브라","#dff0e1"]}},
+  sanrio:   {name: "산리오", chars: {hello_kitty:["헬로키티","#ffd6e0"], my_melody:["마이멜로디","#ffe0ec"], kuromi:["쿠로미","#e2d7f5"], cinnamoroll:["시나모롤","#d9efff"], pompompurin:["폼폼푸린","#fff1b8"], pochacco:["포차코","#e8f4ff"], keroppi:["케로피","#d8f2d0"], badtz_maru:["배드바츠마루","#e5e5ea"], little_twin_stars:["키키라라","#fde3f6"], gudetama:["구데타마","#fff4c7"]}},
+  tokidoki: {name: "토키도키", chars: {unicorno:["유니코르노","#fbe3ff"], mermicorno:["메르미코르노","#d8f4f4"], donutella:["도넛텔라","#ffdfe8"], bambino:["밤비노","#e9f0d6"]}},
+  bt21:     {name: "BT21", chars: {koya:["코야","#dbe4ff"], rj:["알제이","#fff6ea"], shooky:["슈키","#f3e2cf"], mang:["망","#e9e0f7"], chimmy:["치미","#fff3c4"], tata:["타타","#ffd9de"], cooky:["쿠키","#ffe1ef"], van:["반","#e4e7ec"]}},
+  linefriends: {name: "라인프렌즈", chars: {brown:["브라운","#ecd9c6"], cony:["코니","#fafafa"], sally:["샐리","#fff4b0"], minini:["미니니","#ffe6f0"]}},
+};
+const STORES = [
+  {id:"cm", name:"치이카와 마켓",        url:"https://chiikawamarket.jp",     flag:"일본", cur:"JPY", brands:["chiikawa"]},
+  {id:"nm", name:"나가노 마켓",          url:"https://nagano-market.jp",      flag:"일본", cur:"JPY", brands:["nagano","chiikawa"]},
+  {id:"mg", name:"치이카와 모구모구 혼포", url:"https://chiikawamogumogu.shop", flag:"일본", cur:"JPY", brands:["chiikawa"]},
+  {id:"sr", name:"산리오 미국",          url:"https://www.sanrio.com",        flag:"미국", cur:"USD", brands:["sanrio"]},
+  {id:"tk", name:"토키도키",             url:"https://www.tokidoki.it",       flag:"미국", cur:"USD", brands:["tokidoki","sanrio"]},
+  {id:"lf", name:"라인프렌즈 미국",       url:"https://store.linefriends.com", flag:"미국", cur:"USD", brands:["bt21","linefriends"]},
+];
+// 입고 소식 예시 (k: re=재입고, new=신상품 / c: "브랜드:캐릭터" / p: 원래 통화 가격)
+const SAMPLE = [
+  {k:"re",  c:"chiikawa:usagi",    s:"cm", orig:"ぬいぐるみS うさぎ",          ko:"우사기 인형 S",          p:1980,  lim:true,  ago:"2분 전"},
+  {k:"new", c:"sanrio:kuromi",     s:"sr", orig:"Kuromi Holiday Plush",        ko:"쿠로미 홀리데이 인형",    p:28,    lim:false, ago:"9분 전"},
+  {k:"new", c:"bt21:koya",         s:"lf", orig:"BT21 KOYA BABY Plush Keyring", ko:"코야 베이비 인형 키링",  p:16.95, lim:false, ago:"21분 전"},
+  {k:"re",  c:"nagano:kuma",       s:"nm", orig:"くま ミニミニマスコット",       ko:"농담곰 미니미니 마스코트", p:1100,  lim:true,  ago:"34분 전"},
+  {k:"new", c:"tokidoki:unicorno", s:"tk", orig:"Unicorno Blind Box",          ko:"유니코르노 블라인드박스",  p:18,    lim:false, ago:"1시간 전"},
+];
+const POOL = [
+  ["re","chiikawa:hachiware","mg","ハチワレ マスコット","하치와레 마스코트",1650],
+  ["new","sanrio:cinnamoroll","sr","Cinnamoroll Cloud Tote","시나모롤 구름 토트백",32],
+  ["new","sanrio:my_melody","tk","My Melody x tokidoki Pin","마이멜로디 x 토키도키 핀",12],
+  ["re","bt21:chimmy","lf","BT21 CHIMMY Flat Fur Plush","치미 납작 인형",24.95],
+  ["new","linefriends:minini","lf","minini Ice Cream Keyring","미니니 아이스크림 키링",14.95],
+  ["re","chiikawa:momonga","cm","モモンガ ぬいぐるみ","모몽가 인형",2420],
+  ["new","nagano:pug","nm","パグ ポーチ","퍼그 파우치",1980],
+  ["re","sanrio:pompompurin","sr","Pompompurin Mug","폼폼푸린 머그",18],
+];
 
-const CH=[["chiikawa","치이카와","ちいかわ","#fff1f4"],["hachiware","하치와레","ハチワレ","#bcdcf5"],["usagi","우사기","うさぎ","#ffe9a8"],["momonga","모몽가","モモンガ","#d9d2f4"],["kurimanju","쿠리만쥬","くりまんじゅう","#e8c9a4"],["rakko","랏코","ラッコ","#d6dde3"],["shisa","시사","シーサー","#ffc89e"],["furuhonya","후루혼야","古本屋","#c8e6c4"]];
-const chName=c=>(CH.find(x=>x[0]==c)||[])[1], chCol=c=>(CH.find(x=>x[0]==c)||[])[3];
-const STORES=[["cm","치이카와 마켓","https://chiikawamarket.jp"],["nm","나가노 마켓","https://nagano-market.jp"],["mg","모구모구 혼포 온라인","https://chiikawamogumogu.shop"]];
+/* ────────── 작은 도우미 ────────── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {   // localStorage: 새로고침해도 고른 것이 남도록
+  get(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)) } catch {} },
+};
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";   // http(s) 주소만 링크로 (javascript: 주소 막기)
+const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
+const money = (n, cur) => cur === "USD" ? "$" + n.toFixed(2) : "¥" + Math.round(n).toLocaleString();
+const rate = cur => cur === "USD" ? (+$("#usd").value || 1450) : (+$("#jpy").value || 9.3);
+const charOf = key => { const [b, c] = (key || ":").split(":"); const ch = BRANDS[b]?.chars[c];
+  return ch ? {brand: b, name: ch[0], color: ch[1]} : {brand: b, name: BRANDS[b]?.name || "새 굿즈", color: "#f3e8ee"} };
+const storeById = id => STORES.find(s => s.id === id);
 
-let subs=store.get('ck_subs',["usagi","rakko"]), stOn=store.get('ck_stores',["cm","nm"]);
-const SAMPLE=[
- {k:"re",c:"usagi",s:"cm",jp:"ぬいぐるみS うさぎ",ko:"우사기 인형 S",y:1980,lim:true,ago:"2분 전"},
- {k:"new",c:"hachiware",s:"cm",jp:"マスコット ハチワレ(冬)",ko:"하치와레 마스코트 (겨울)",y:1650,lim:true,ago:"14분 전"},
- {k:"re",c:"rakko",s:"nm",jp:"フィギュアキーホルダー ラッコ",ko:"랏코 피규어 키홀더",y:880,lim:false,ago:"38분 전"},
- {k:"re",c:"momonga",s:"mg",jp:"お菓子缶 モモンガ",ko:"모몽가 과자 캔",y:1296,lim:false,ago:"1시간 전"}];
-const POOL=[["re","kurimanju","くりまんじゅう ブランケット","쿠리만쥬 담요",3300],["new","usagi","うさぎ ポーチ","우사기 파우치",2200],["re","chiikawa","ちいかわ 缶バッジ","치이카와 캔뱃지",550],["re","rakko","ラッコ マスコット","랏코 마스코트",1430],["new","shisa","シーサー アクリルスタンド","시사 아크릴 스탠드",990],["re","hachiware","ハチワレ マグカップ","하치와레 머그컵",1980]];
-let feed=SAMPLE.slice();
+/* ────────── 상태 ────────── */
+let subs = store.get("ck_subs2", ["chiikawa:usagi", "sanrio:kuromi"]);   // "브랜드:캐릭터" 또는 "브랜드:*"
+let storesOn = store.get("ck_stores2", STORES.map(s => s.id));
+let wishes = store.get("ck_wishes", [{url: "https://chiikawamarket.jp/products/4589468448334", store: "cm"}]);
+let brand = "chiikawa";   // 지금 보고 있는 브랜드 탭
+let feed = SAMPLE.slice();
 
-function renderChips(){
-  $('#chips').innerHTML=CH.map(([c,n,,col])=>`<button class="chip" aria-pressed="${subs.includes(c)}" data-c="${c}"><span class="dot" style="background:${col}"></span>${n}</button>`).join('');
-  $('#stores').innerHTML=STORES.map(([id,n])=>`<label class="sw"><input type="checkbox" data-s="${id}" ${stOn.includes(id)?'checked':''}> ${n}</label>`).join('');
+const wantsEvent = f => f.k === "re"
+  ? (f.url ? wishes.some(w => w.url === f.url) : wishes.some(w => w.store === f.s))   // 재입고: 찜한 상품(예시는 그 몰에 찜이 있으면)
+  : (f.cs || [f.c]).some(c => c && (subs.includes(c) || subs.includes(c.split(":")[0] + ":*")));
+
+/* ────────── 화면 그리기 ────────── */
+function renderStats(){
+  const chars = Object.values(BRANDS).reduce((n, b) => n + Object.keys(b.chars).length, 0);
+  $("#stats").innerHTML = [[STORES.length, "공식몰"], [Object.keys(BRANDS).length, "브랜드"], [chars, "캐릭터"]]
+    .map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
+}
+function renderBrands(){
+  $("#brands").innerHTML = Object.entries(BRANDS).map(([code, b]) =>
+    `<button aria-pressed="${code === brand}" data-b="${code}">${esc(b.name)}</button>`).join("");
+  const chars = BRANDS[brand].chars;
+  $("#chips").innerHTML = Object.entries(chars).map(([c, [name, color]]) => {
+    const key = brand + ":" + c;
+    return `<button class="chip" aria-pressed="${subs.includes(key)}" data-c="${key}"><span class="dot" style="background:${color}"></span>${esc(name)}</button>`;
+  }).join("");
+  const all = subs.includes(brand + ":*");
+  $("#allLabel").innerHTML = `<b>${esc(BRANDS[brand].name)}</b> 신상품 전부 받기`;
+  $("#allSwitch").setAttribute("aria-checked", all);
+  const names = subs.map(k => k.endsWith(":*") ? BRANDS[k.split(":")[0]].name + " 전체" : charOf(k).name);
+  $("#mine").innerHTML = names.length ? `내 최애: <b>${names.map(esc).join(", ")}</b>` : "아직 고른 캐릭터가 없어요.";
+}
+function renderStores(){
+  $("#stores").innerHTML = STORES.map(s => `<label class="store ${s.off ? "off" : ""}"><input type="checkbox" data-s="${s.id}" ${storesOn.includes(s.id) && !s.off ? "checked" : ""} ${s.off ? "disabled" : ""}>
+    <span class="ctry">${s.flag}</span><span class="meta"><b>${esc(s.name)}</b><small>${s.brands.map(b => esc(BRANDS[b]?.name || b)).join(" · ")}${s.off ? " · 준비 중" : ""}</small></span>
+    <span class="cur">${s.cur === "USD" ? "$" : "¥"}</span></label>`).join("");
+}
+function renderWishes(){
+  $("#wishes").innerHTML = wishes.length ? wishes.map((w, i) => { const s = storeById(w.store);
+    return `<li><span class="ctry">${s?.flag || ""}</span><span class="meta">${esc(w.title || w.url.split("/products/")[1] || w.url)}<small>${esc(s?.name || "")}</small></span>
+      <span class="zzz">${w.available ? "지금 살 수 있어요" : "재입고 기다리는 중"}</span><button data-del="${i}" aria-label="찜 지우기">지우기</button></li>`; }).join("")
+    : `<li class="note" style="background:#fff9fb">아직 찜한 상품이 없어요.</li>`;
 }
 function renderFeed(){
-  const only=$('#onlyMine').checked, rate=+$('#jpy').value||9.3;
-  const list=feed.filter(f=>stOn.includes(f.s)&&(!only||subs.includes(f.c)));
-  $('#feed').innerHTML=list.length?list.map((f,i)=>{const st=STORES.find(s=>s[0]==f.s);const q=encodeURIComponent(f.jp);return `
-   <article class="item ${subs.includes(f.c)?'mine':''}">
-    <div class="thumb" style="background:${chCol(f.c)}">${esc(chName(f.c))}</div>
-    <div><span class="kind ${f.k=='re'?'k-re':'k-new'}">${f.k=='re'?'재입고':'신상품'}</span><span class="note">${esc(st[1])} · ${esc(f.ago)}</span>
-     <h4>${esc(f.ko)}</h4><div class="jp">${esc(f.jp)}</div>
-     <div class="meta"><b>¥${f.y.toLocaleString()}</b> (약 ${won(f.y*rate)})${f.lim?' · 1인 수량 제한':''}</div></div>
-    <div class="acts"><a href="${st[2]}/search?q=${q}" target="_blank" rel="noopener">공식몰에서 보기</a><button data-buy="${feed.indexOf(f)}">대신 사 주세요</button></div>
-   </article>`}).join(''):`<div class="empty">조건에 맞는 입고 소식이 아직 없어요.<br>캐릭터나 공식몰을 더 골라 보세요.</div>`;
+  const only = $("#onlyMine").checked;
+  const list = feed.filter(f => storesOn.includes(f.s) && (!only || wantsEvent(f)));
+  $("#feed").innerHTML = list.length ? list.map(f => {
+    const ch = charOf(f.c), s = storeById(f.s), q = encodeURIComponent(f.orig);
+    return `<article class="item ${wantsEvent(f) ? "mine-item" : ""}">
+      <div class="thumb" style="background:${ch.color}">${esc(ch.name)}</div>
+      <div><span class="kind ${f.k === "re" ? "k-re" : "k-new"}">${f.k === "re" ? "재입고" : "신상품"}</span><span class="note"><span class="ctry">${s.flag}</span> ${esc(s.name)} · ${esc(f.ago)}</span>
+        <h4>${esc(f.ko)}</h4><div class="orig">${esc(f.orig)}</div>
+        <div class="price"><b>${money(f.p, s.cur)}</b> <span class="note">(약 ${won(f.p * rate(s.cur))})</span>${f.lim ? ' · <span class="lim">1인 수량 제한</span>' : ""}</div></div>
+      <div class="acts"><a href="${esc(safeUrl(f.cart) || safeUrl(f.url) || s.url + "/search?q=" + q)}" target="_blank" rel="noopener">${f.cart ? "장바구니 담기" : "공식몰에서 보기"}</a><button data-buy="${feed.indexOf(f)}">대신 사 주세요</button></div>
+    </article>`;
+  }).join("") : `<div class="empty">조건에 맞는 입고 소식이 아직 없어요 🥺<br>캐릭터나 공식몰을 더 골라 보세요.</div>`;
 }
-$('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;subs=subs.includes(c)?subs.filter(x=>x!=c):[...subs,c];store.set('ck_subs',subs);renderChips();renderFeed()};
-$('#stores').onchange=e=>{const s=e.target.dataset.s;stOn=e.target.checked?[...stOn,s]:stOn.filter(x=>x!=s);store.set('ck_stores',stOn);renderFeed()};
-$('#onlyMine').onchange=renderFeed;
-let tt;
-$('#sim').onclick=()=>{
-  const p=POOL[Math.floor(Math.random()*POOL.length)], s=STORES[Math.floor(Math.random()*STORES.length)][0];
-  const f={k:p[0],c:p[1],s,jp:p[2],ko:p[3],y:p[4],lim:Math.random()<.5,ago:"방금"};
-  feed.forEach(x=>{if(x.ago=="방금")x.ago="조금 전"});feed.unshift(f);renderFeed();
-  const t=$('#toast');
-  if(subs.includes(f.c)&&stOn.includes(s)){t.innerHTML=`<b>🔔 ${esc(chName(f.c))} ${f.k=='re'?'재입고':'신상품'}!</b>${esc(f.ko)} · ¥${f.y.toLocaleString()}<br><a href="${STORES.find(x=>x[0]==s)[2]}/search?q=${encodeURIComponent(f.jp)}" target="_blank" rel="noopener">지금 바로 공식몰로 →</a>`}
-  else{t.innerHTML=`<b>입고 소식 (알림 안 보냄)</b>${esc(chName(f.c))} 굿즈라서 구독 중인 사람에게만 알림이 가요.`}
-  t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),4200);
+function renderAll(){ renderBrands(); renderStores(); renderWishes(); renderFeed(); }
+
+/* ────────── 동작 ────────── */
+$("#brands").onclick = e => { const b = e.target.closest("[data-b]"); if (!b) return; brand = b.dataset.b; renderBrands(); };
+async function toggleSub(key){
+  const on = subs.includes(key);
+  if (me) {                                   // 서버에 로그인했으면 서버에 저장
+    try { subs = await api("/api/me/subscriptions" + (on ? "/" + encodeURIComponent(key) : ""), on ? {method: "DELETE"} : {method: "POST", body: {key}}) }
+    catch (err) { toast("앗!", err.message); return }
+  } else {
+    subs = on ? subs.filter(x => x !== key) : [...subs, key];
+    store.set("ck_subs2", subs);
+  }
+  renderBrands(); renderFeed();
+}
+$("#chips").onclick = e => { const b = e.target.closest("[data-c]"); if (b) toggleSub(b.dataset.c) };
+$("#allSwitch").onclick = () => toggleSub(brand + ":*");
+$("#stores").onchange = e => {
+  const id = e.target.dataset.s;
+  storesOn = e.target.checked ? [...storesOn, id] : storesOn.filter(x => x !== id);
+  store.set("ck_stores2", storesOn); renderFeed();
 };
-$('#feed').onclick=e=>{const b=e.target.closest('[data-buy]');if(!b)return;const f=feed[+b.dataset.buy];$('#pname').value=f.ko+' ('+f.jp+')';$('#yen').value=f.y;$('#url').value=STORES.find(s=>s[0]==f.s)[2]+'/search?q='+encodeURIComponent(f.jp);tab('buy');calc()};
+$("#onlyMine").onchange = renderFeed;
 
-/* ---- 탭 ---- */
-function tab(n){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab==n));['alert','buy','orders'].forEach(p=>$('#p-'+p).hidden=p!=n);if(n=='orders')renderOrders();scrollTo({top:0})}
-document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)};
+// 찜하기: 지원하는 공식몰의 상품 주소인지 확인 (감시기의 watch_list 와 같은 규칙)
+$("#wishForm").onsubmit = async e => {
+  e.preventDefault();
+  const raw = $("#wishUrl").value.trim();
+  if (me) {                                   // 서버가 주소를 확인하고 찜 (같은 규칙: crud.find_store_for_url)
+    try { await api("/api/me/watches", {method: "POST", body: {url: raw}}); await loadWishes() }
+    catch (err) { $("#wishErr").textContent = err.message; return }
+    $("#wishErr").textContent = ""; $("#wishUrl").value = ""; renderWishes(); renderFeed(); return;
+  }
+  let u; try { u = new URL(raw) } catch { u = null }
+  const host = u && u.hostname.replace(/^www\./, "");
+  const s = u && STORES.find(x => new URL(x.url).hostname.replace(/^www\./, "") === host);
+  if (!s || !u.pathname.includes("/products/")) {
+    $("#wishErr").textContent = s ? "상품 페이지 주소(…/products/…)를 넣어 주세요." : "아직 지원하지 않는 공식몰이에요. 왼쪽 목록의 공식몰 상품만 찜할 수 있어요.";
+    return;
+  }
+  const url = u.origin + u.pathname.replace(/\/$/, "");
+  if (wishes.some(w => w.url === url)) { $("#wishErr").textContent = "이미 찜한 상품이에요."; return; }
+  wishes = [{url, store: s.id}, ...wishes]; store.set("ck_wishes", wishes);
+  $("#wishErr").textContent = ""; $("#wishUrl").value = ""; renderWishes(); renderFeed();
+};
+$("#wishes").onclick = async e => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  const w = wishes[+b.dataset.del];
+  if (me && w.pid) { await api("/api/me/watches/" + w.pid, {method: "DELETE"}).catch(() => {}); await loadWishes() }
+  else { wishes.splice(+b.dataset.del, 1); store.set("ck_wishes", wishes) }
+  renderWishes(); renderFeed();
+};
 
-/* ---- 한글 → 영문 (국어의 로마자 표기법, 간이 변환) ---- */
-const I=["g","kk","n","d","tt","r","m","b","pp","s","ss","","j","jj","ch","k","t","p","h"],
- V=["a","ae","ya","yae","eo","e","yeo","ye","o","wa","wae","oe","yo","u","wo","we","wi","yu","eu","ui","i"],
- F=["","k","k","k","n","n","n","t","l","k","m","l","l","l","p","l","m","p","p","t","t","ng","t","t","k","t","p","t"];
-function rom(s){let o="";for(const ch of s){const c=ch.charCodeAt(0)-0xAC00;if(c<0||c>11171){o+=ch;continue}o+=I[Math.floor(c/588)]+V[Math.floor(c%588/28)]+F[c%28]}return o}
-const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-const SUR={"김":"KIM","이":"LEE","박":"PARK","최":"CHOI","정":"JUNG","강":"KANG","조":"CHO","윤":"YOON","장":"JANG","임":"LIM","한":"HAN","오":"OH","서":"SEO","신":"SHIN","권":"KWON","황":"HWANG","안":"AHN","송":"SONG","류":"RYU","전":"JEON","홍":"HONG","고":"KO","문":"MOON","양":"YANG","손":"SON","배":"BAE","백":"BAEK","허":"HEO","노":"NOH","남":"NAM"};
-function engName(n){n=n.trim();if(!/^[가-힣]{2,5}$/.test(n))return n.toUpperCase();const s=n[0],g=n.slice(1);return (SUR[s]||rom(s).toUpperCase())+" "+rom(g).toUpperCase()}
-const SUF=[["특별자치시",""],["특별자치도","-do"],["특별시",""],["광역시",""],["번길","beon-gil"],["대로","-daero"],["시","-si"],["도","-do"],["군","-gun"],["구","-gu"],["읍","-eup"],["면","-myeon"],["동","-dong"],["로","-ro"],["길","-gil"]];
-const CITY={"서울":"Seoul","부산":"Busan","대구":"Daegu","인천":"Incheon","광주":"Gwangju","대전":"Daejeon","울산":"Ulsan","세종":"Sejong","경기":"Gyeonggi","강원":"Gangwon","충청북":"Chungcheongbuk","충청남":"Chungcheongnam","전라북":"Jeollabuk","전북":"Jeonbuk","전라남":"Jeollanam","경상북":"Gyeongsangbuk","경상남":"Gyeongsangnam","제주":"Jeju"};
-function street(st){for(const[k,e]of[["대로","-daero"],["로","-ro"],["길","-gil"]])if(st.endsWith(k)&&st.length>k.length)return cap(rom(st.slice(0,-k.length)))+e;return cap(rom(st))}
+// 입고 흉내내기: 예시 소식 하나를 맨 위에 넣고, 내 알림이면 말풍선으로 알려 줌
+let toastTimer;
+$("#sim").onclick = () => {
+  const [k, c, s, orig, ko, p] = POOL[Math.floor(Math.random() * POOL.length)];
+  const f = {k, c, s, orig, ko, p, lim: Math.random() < .4, ago: "방금"};
+  feed.forEach(x => { if (x.ago === "방금") x.ago = "조금 전" });
+  feed.unshift(f); renderFeed();
+  const ch = charOf(c), st = storeById(s), kind = k === "re" ? "재입고" : "신상품";
+  $("#toastBody").innerHTML = wantsEvent(f) && storesOn.includes(s)
+    ? `<b>${esc(ch.name)} ${kind}! 💗</b>${esc(ko)} · ${money(p, st.cur)}<br><a href="${st.url}/search?q=${encodeURIComponent(orig)}" target="_blank" rel="noopener">지금 바로 공식몰로 →</a>`
+    : `<b>입고 소식 (알림 안 보냄)</b>${esc(ch.name)} 굿즈라서, 구독하거나 찜한 사람에게만 알림이 가요.`;
+  $("#toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").classList.remove("on"), 4200);
+};
+function toast(title, body){
+  $("#toastBody").innerHTML = `<b>${esc(title)}</b>${esc(body)}`;
+  $("#toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").classList.remove("on"), 4200);
+}
+$("#feed").onclick = e => {
+  const b = e.target.closest("[data-buy]"); if (!b) return;
+  const f = feed[+b.dataset.buy], s = storeById(f.s);
+  $("#pname").value = f.ko === f.orig ? f.orig : f.ko + " (" + f.orig + ")"; $("#cur").value = s.cur === "USD" ? "USD" : "JPY"; $("#price").value = f.p;
+  $("#url").value = f.url || s.url + "/search?q=" + encodeURIComponent(f.orig);
+  tab("buy"); calc();
+};
+
+/* ────────── 탭 ────────── */
+function tab(n){
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === n));
+  ["alert", "buy", "orders"].forEach(p => $("#p-" + p).hidden = p !== n);
+  if (n === "orders") renderOrders();
+  scrollTo({top: 0});
+}
+document.querySelector("nav").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) tab(b.dataset.tab); };
+
+/* ────────── 한글 → 영문 (국어의 로마자 표기법, 간이 변환) ────────── */
+const I = ["g","kk","n","d","tt","r","m","b","pp","s","ss","","j","jj","ch","k","t","p","h"],
+      V = ["a","ae","ya","yae","eo","e","yeo","ye","o","wa","wae","oe","yo","u","wo","we","wi","yu","eu","ui","i"],
+      F = ["","k","k","k","n","n","n","t","l","k","m","l","l","l","p","l","m","p","p","t","t","ng","t","t","k","t","p","t"];
+function rom(s){ let o = ""; for (const ch of s){ const c = ch.charCodeAt(0) - 0xAC00; if (c < 0 || c > 11171){ o += ch; continue } o += I[Math.floor(c / 588)] + V[Math.floor(c % 588 / 28)] + F[c % 28] } return o }
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const SUR = {"김":"KIM","이":"LEE","박":"PARK","최":"CHOI","정":"JUNG","강":"KANG","조":"CHO","윤":"YOON","장":"JANG","임":"LIM","한":"HAN","오":"OH","서":"SEO","신":"SHIN","권":"KWON","황":"HWANG","안":"AHN","송":"SONG","류":"RYU","전":"JEON","홍":"HONG","고":"KO","문":"MOON","양":"YANG","손":"SON","배":"BAE","백":"BAEK","허":"HEO","노":"NOH","남":"NAM"};
+function engName(n){ n = n.trim(); if (!/^[가-힣]{2,5}$/.test(n)) return n.toUpperCase(); return (SUR[n[0]] || rom(n[0]).toUpperCase()) + " " + rom(n.slice(1)).toUpperCase() }
+const SUF = [["특별자치시",""],["특별자치도","-do"],["특별시",""],["광역시",""],["대로","-daero"],["시","-si"],["도","-do"],["군","-gun"],["구","-gu"],["읍","-eup"],["면","-myeon"],["동","-dong"],["로","-ro"],["길","-gil"]];
+const CITY = {"서울":"Seoul","부산":"Busan","대구":"Daegu","인천":"Incheon","광주":"Gwangju","대전":"Daejeon","울산":"Ulsan","세종":"Sejong","경기":"Gyeonggi","강원":"Gangwon","충청북":"Chungcheongbuk","충청남":"Chungcheongnam","전라북":"Jeollabuk","전북":"Jeonbuk","전라남":"Jeollanam","경상북":"Gyeongsangbuk","경상남":"Gyeongsangnam","제주":"Jeju"};
+function street(st){ for (const [k, e] of [["대로","-daero"],["로","-ro"],["길","-gil"]]) if (st.endsWith(k) && st.length > k.length) return cap(rom(st.slice(0, -k.length))) + e; return cap(rom(st)) }
 function tok(t){
-  const m=t.match(/^([가-힣]+?)(\d+)(번?길)$/);if(m)return street(m[1])+" "+m[2]+(m[3]=="번길"?"beon-gil":"-gil");
-  for(const[k,e]of SUF)if(t.endsWith(k)&&t.length>k.length){const st=t.slice(0,-k.length);return (CITY[st]||cap(rom(st)))+(e==""||e.startsWith("-")?e:"-"+e)}
-  if(/^[가-힣]+$/.test(t))return cap(rom(t));return t}
-function engAddr(a,d){const t=a.trim().split(/\s+/).filter(Boolean).map(tok);
-  const dd=d.trim()?d.trim().replace(/(\d+)\s*동/,"Bldg $1").replace(/(\d+)\s*층/,"$1F").replace(/(\d+)\s*호/,"#$1")+", ":"";
-  return dd+t.slice(-2).reverse().join(", ")+", "+t.slice(0,-2).reverse().join(", ")}
-/* ---- 비용 계산 ---- */
-let mode='buy';
-const SHIP={".5":12000,"1":15000,"2":21000,"3":27000};
+  const m = t.match(/^([가-힣]+?)(\d+)(번?길)$/); if (m) return street(m[1]) + " " + m[2] + (m[3] === "번길" ? "beon-gil" : "-gil");
+  for (const [k, e] of SUF) if (t.endsWith(k) && t.length > k.length){ const st = t.slice(0, -k.length); return (CITY[st] || cap(rom(st))) + e }
+  return /^[가-힣]+$/.test(t) ? cap(rom(t)) : t;
+}
+function engAddr(a, d){
+  const t = a.trim().split(/\s+/).filter(Boolean).map(tok);
+  const dd = d.trim() ? d.trim().replace(/(\d+)\s*동/, "Bldg $1").replace(/(\d+)\s*층/, "$1F").replace(/(\d+)\s*호/, "#$1") + ", " : "";
+  return dd + [...t.slice(-2).reverse(), ...t.slice(0, -2).reverse()].join(", ");
+}
+
+/* ────────── 비용 계산 (예시 가정) ──────────
+   - 현지 배송비: 일본 ¥750(¥5,000 이상 무료), 미국 $8($75 이상 무료)
+   - 면세 한도: 일본 등 $150, 미국에서 오는 물건 $200 (목록통관 기준, 국제배송비 제외)  */
+let mode = "buy";
+const SHIP = {".5": 12000, "1": 15000, "2": 21000, "3": 27000};
+const LOCAL = {JPY: {fee: 750, free: 5000, label: "일본 내 배송비 (¥5,000 이상 무료 가정)"},
+               USD: {fee: 8,   free: 75,   label: "미국 내 배송비 ($75 이상 무료 가정)"}};
 function calc(){
-  const y=+$('#yen').value||0,q=Math.max(1,+$('#qty').value||1),r=+$('#jpy').value||0,u=+$('#usd').value||1,kg=$('#kg').value;
-  const goods=y*q*r, jpShip=(y*q>=5000?0:750)*r, fee=mode=='buy'?Math.max(3000,goods*.08):0, base=mode=='ship'?3000:0, intl=SHIP[kg]*(q>2?1.5:1);
-  const usdGoods=(goods+jpShip)/u, over=usdGoods>150, taxable=goods+jpShip+intl, duty=over?taxable*.08:0, vat=over?(taxable+duty)*.1:0;
-  /* L = 콕알림에 내는 돈(합계에 들어감), D = 배송대행일 때 공식몰에 직접 내는 돈(합계에서 뺌) */
-  const jpLabel="일본 내 배송비 (5천엔 이상 무료 가정)", intlLine=["국제 배송비 ("+$('#kg').selectedOptions[0].text.split(' ')[0]+")",intl];
-  const L=mode=='buy'?[["상품 대금",goods],[jpLabel,jpShip],["구매대행 수수료 (8%, 최소 3천원)",fee],intlLine]:[["배송대행 기본료",base],intlLine];
-  const D=mode=='ship'?[["상품 대금",goods],[jpLabel,jpShip]]:[];
-  if(over)L.push(["예상 관세 (8% 가정)",duty],["예상 부가세 (10%)",vat]);
-  const pay=L.reduce((s,[,b])=>s+b,0);
-  $('#total').textContent=won(pay);
-  $('#lines').innerHTML=L.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${won(b)}</td></tr>`).join('')+D.map(([a,b])=>`<tr><td class="note">${esc(a)} — 공식몰에서 직접 결제 (합계 제외)</td><td class="note">${won(b)}</td></tr>`).join('');
-  $('#dutyWarn').innerHTML=over?`<div class="warn">상품가가 약 $${usdGoods.toFixed(0)}로 면세 한도($150)를 넘어 관부가세가 붙어요. 나눠서 따로 신청하면 줄일 수 있지만, 같은 사람이 같은 날 산 물건은 합산될 수 있어요.</div>`:`<p class="note">약 $${usdGoods.toFixed(0)} · 면세 한도 $150 이하라 목록통관 예상</p>`;
-  $('#route').innerHTML=(mode=='buy'?["일본 공식몰","콕알림이 대신 구매","일본 창고 검수·포장","항공 배송","한국 통관","집 앞"]:["내가 공식몰 결제","일본 창고 주소로 배송","검수·합포장","항공 배송","한국 통관","집 앞"]).map(s=>`<span>${s}</span>`).join('→');
-  $('#modeNote').textContent=mode=='buy'?"링크만 주시면 일본 결제·일본 주소 입력·해외 배송을 모두 저희가 해요. 일본 카드나 일본 주소가 없어도 돼요.":"일본 주소가 필요할 때 콕알림 일본 창고 주소를 드려요. 공식몰 배송지에 그 주소를 넣고 직접 결제하면 한국으로 보내 드려요.";
-  $('#eng').innerHTML=`<b>해외 배송용 영문 정보 (자동 변환)</b><br>${esc(engName($('#name').value))}<br>${esc(engAddr($('#addr').value,$('#addr2').value))}, ${esc($('#zip').value)}, REPUBLIC OF KOREA<br>+82 ${esc($('#tel').value.replace(/^0/,''))}<br><span class="note">간이 변환입니다. 실제 서비스는 행정안전부 도로명주소 영문 API를 써야 정확해요.</span>`;
+  const cur = $("#cur").value, p = +$("#price").value || 0, q = Math.max(1, +$("#qty").value || 1), r = rate(cur), usdRate = +$("#usd").value || 1450;
+  const goods = p * q * r, loc = LOCAL[cur], localShip = (p * q >= loc.free ? 0 : loc.fee) * r;
+  const fee = mode === "buy" ? Math.max(3000, goods * .08) : 0, base = mode === "ship" ? 3000 : 0;
+  const intl = SHIP[$("#kg").value] * (q > 2 ? 1.5 : 1);
+  const limit = cur === "USD" ? 200 : 150, usdGoods = (goods + localShip) / usdRate, over = usdGoods > limit;
+  const taxable = goods + localShip + intl, duty = over ? taxable * .08 : 0, vat = over ? (taxable + duty) * .1 : 0;
+  const intlLine = ["국제 배송비 (" + $("#kg").selectedOptions[0].text.split(" ")[0] + ")", intl];
+  const L = mode === "buy" ? [["상품 대금", goods], [loc.label, localShip], ["구매대행 수수료 (8%, 최소 3천원)", fee], intlLine]
+                           : [["배송대행 기본료", base], intlLine];
+  const D = mode === "ship" ? [["상품 대금", goods], [loc.label, localShip]] : [];   // 공식몰에 직접 내는 돈
+  if (over) L.push(["예상 관세 (8% 가정)", duty], ["예상 부가세 (10%)", vat]);
+  $("#total").textContent = won(L.reduce((s, [, b]) => s + b, 0));
+  $("#lines").innerHTML = L.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${won(b)}</td></tr>`).join("") +
+    D.map(([a, b]) => `<tr><td class="note">${esc(a)} — 공식몰에서 직접 결제 (합계 제외)</td><td class="note">${won(b)}</td></tr>`).join("");
+  $("#dutyWarn").innerHTML = over
+    ? `<div class="warn">상품가가 약 $${usdGoods.toFixed(0)}로 면세 한도($${limit})를 넘어 관부가세가 붙어요. 같은 사람이 같은 날 산 물건은 합산될 수 있어요.</div>`
+    : `<p class="note">약 $${usdGoods.toFixed(0)} · 면세 한도 $${limit} 이하라 목록통관 예상${cur === "USD" ? " (미국발은 $200)" : ""}</p>`;
+  const from = cur === "USD" ? "미국" : "일본";
+  $("#route").innerHTML = (mode === "buy" ? [from + " 공식몰", "콕알림이 대신 구매", from + " 창고 검수·포장", "항공 배송", "한국 통관", "집 앞 🎁"]
+                                          : ["내가 공식몰 결제", from + " 창고 주소로 배송", "검수·합포장", "항공 배송", "한국 통관", "집 앞 🎁"]).map(s => `<span>${s}</span>`).join("→");
+  $("#modeNote").textContent = mode === "buy" ? "링크만 주시면 해외 결제·현지 주소 입력·해외 배송을 모두 저희가 해요. 해외 카드나 현지 주소가 없어도 돼요."
+                                              : "현지 주소가 필요할 때 콕알림 창고 주소를 드려요. 공식몰 배송지에 그 주소를 넣고 직접 결제하면 한국으로 보내 드려요.";
+  $("#eng").innerHTML = `<b>해외 배송용 영문 정보 (자동 변환)</b><br>${esc(engName($("#name").value))}<br>${esc(engAddr($("#addr").value, $("#addr2").value))}, ${esc($("#zip").value)}, REPUBLIC OF KOREA<br>+82 ${esc($("#tel").value.replace(/^0/, ""))}<br><span class="note">간이 변환이에요. 실제 서비스는 행정안전부 도로명주소 영문 API를 써야 정확해요.</span>`;
 }
-$('#mode').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;mode=b.dataset.v;document.querySelectorAll('#mode button').forEach(x=>x.setAttribute('aria-pressed',x==b));calc()};
-$('#form').addEventListener('input',calc);['#jpy','#usd'].forEach(s=>$(s).addEventListener('input',()=>{calc();renderFeed()}));
+/* 서버에 연결되면 견적과 영문 주소를 서버가 계산 (backend/app/pricing.py, address.py — 행안부 API) */
+const LINE = {goods_krw: "상품 대금", local_shipping_krw: "현지 배송비", fee_krw: "수수료·기본료", intl_shipping_krw: "국제 배송비", duty_krw: "관세", vat_krw: "부가세"};
+let qTimer;
+function serverCalc(){
+  clearTimeout(qTimer);
+  qTimer = setTimeout(async () => {
+    try {
+      const q = await api("/api/quote", {method: "POST", body: {items: [{price: +$("#price").value || 0.01, quantity: Math.max(1, +$("#qty").value || 1)}], currency: $("#cur").value, weight_kg: +$("#kg").value, mode}});
+      $("#total").textContent = won(q.total_krw);
+      $("#lines").innerHTML = Object.entries(LINE).filter(([k]) => q[k] || ["goods_krw", "fee_krw", "intl_shipping_krw"].includes(k))
+        .map(([k, t]) => `<tr><td class="${mode === "ship" && k.startsWith("goods") || mode === "ship" && k.startsWith("local") ? "note" : ""}">${t}${mode === "ship" && (k === "goods_krw" || k === "local_shipping_krw") ? " — 공식몰에서 직접 결제 (합계 제외)" : ""}</td><td>${won(q[k])}</td></tr>`).join("") +
+        `<tr><td class="note">서버 견적 · 환율 1${$("#cur").value === "USD" ? "달러" : "엔"} = ${q.fx_rate}원</td><td></td></tr>`;
+      const e = await api("/api/address/english", {method: "POST", body: {name: $("#name").value, address: $("#addr").value, detail: $("#addr2").value, postal_code: $("#zip").value}});
+      $("#eng").innerHTML = `<b>해외 배송용 영문 정보 (${e.source === "juso" ? "행정안전부 영문 주소" : "간이 변환"})</b><br>${esc(e.name)}<br>${esc(e.address)}, ${esc(e.postal_code)}, ${esc(e.country)}<br>+82 ${esc($("#tel").value.replace(/^0/, ""))}`;
+    } catch {}
+  }, 300);
+}
+$("#mode").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; mode = b.dataset.v; document.querySelectorAll("#mode button").forEach(x => x.setAttribute("aria-pressed", x === b)); calc(); };
+$("#form").addEventListener("input", () => { calc(); if (online) serverCalc() });
+["#jpy", "#usd"].forEach(s => $(s).addEventListener("input", () => { calc(); renderFeed(); }));
 
-/* ---- 신청 ---- */
-const STEPS=["신청","결제","일본 구매","창고 도착","검수·포장","항공 출발","통관","배송 완료"];
-let orders=store.get('ck_orders',[]);
-$('#form').onsubmit=e=>{e.preventDefault();
-  const p=$('#pccc').value.trim().toUpperCase();
-  if(!/^P\d{12}$/.test(p)){$('#pcccErr').textContent="P와 숫자 12자리를 입력해 주세요. (유니패스에서 발급)";$('#pccc').focus();return}
-  $('#pcccErr').textContent="";
-  orders.unshift({id:"CK"+Date.now().toString().slice(-6),name:$('#pname').value||"이름 없는 상품",mode,total:$('#total').textContent,step:mode=='buy'?1:0,when:new Date().toLocaleDateString('ko-KR')});
-  store.set('ck_orders',orders);$('#ordCount').textContent=orders.length;tab('orders')};
+/* ────────── 신청 ────────── */
+const STEPS = ["신청", "결제", "현지 구매", "창고 도착", "검수·포장", "항공 출발", "통관", "배송 완료"];
+let orders = store.get("ck_orders", []);
+$("#form").onsubmit = async e => {
+  e.preventDefault();
+  const p = $("#pccc").value.trim().toUpperCase();
+  if (!/^P\d{12}$/.test(p)){ $("#pcccErr").textContent = "P와 숫자 12자리를 입력해 주세요. (유니패스에서 발급)"; $("#pccc").focus(); return; }
+  $("#pcccErr").textContent = "";
+  if (!$("#agree").checked){ $("#formErr").textContent = "개인정보 국외 이전에 동의해 주세요."; return; }
+  $("#formErr").textContent = "";
+  if (online) {
+    if (!me) { $("#formErr").textContent = "신청하려면 먼저 로그인해 주세요 (화면 위쪽)."; scrollTo({top: 0}); return; }
+    try {
+      const o = await api("/api/orders", {method: "POST", body: {mode, currency: $("#cur").value, weight_kg: +$("#kg").value,
+        items: [{url: $("#url").value.trim() || "https://example.com", title: $("#pname").value || "이름 없는 상품", price: +$("#price").value, quantity: Math.max(1, +$("#qty").value || 1)}],
+        recipient_name: $("#name").value, phone: $("#tel").value, customs_code: p, postal_code: $("#zip").value, address: $("#addr").value, address_detail: $("#addr2").value}});
+      await pay(o);
+      await loadOrders(); tab("orders");
+    } catch (err) { $("#formErr").textContent = err.message }
+    return;
+  }
+  orders.unshift({id: "CK" + Date.now().toString().slice(-6), name: $("#pname").value || "이름 없는 상품", mode, total: $("#total").textContent, step: mode === "buy" ? 1 : 0, when: new Date().toLocaleDateString("ko-KR")});
+  store.set("ck_orders", orders); $("#ordCount").textContent = orders.length; tab("orders");
+};
+async function pay(o){
+  // 가상 결제(PG_PROVIDER=mock): 실제 돈은 나가지 않아요. 토스페이먼츠로 바꾸면 여기서 결제창을 띄움
+  const info = await api(`/api/orders/${o.id}/payments`, {method: "POST"});
+  if (!info.mock_payment_key) { toast("결제 준비", "토스페이먼츠 결제창 연결은 사업자 등록 후에 켜져요."); return }
+  if (!confirm(`가상 결제: ${won(info.amount)}을 결제할까요? (실제 돈은 나가지 않아요)`)) return;
+  await api(`/api/orders/${o.id}/payments/confirm`, {method: "POST", body: {payment_key: info.mock_payment_key, amount: info.amount}});
+  toast("결제 완료 💗", "이제 콕알림이 공식몰에서 대신 사 드릴게요.");
+}
+async function loadOrders(){
+  const list = await api("/api/me/orders");
+  orders = list.map(o => ({sid: o.id, id: o.code, name: o.items[0].title, mode: o.mode, total: won(o.costs.total_krw), status: o.status, label: o.status_label,
+    steps: o.steps, step: o.steps.indexOf(o.status), when: new Date(o.created_at).toLocaleDateString("ko-KR"), photos: o.photos, tracking: o.tracking_no}));
+  $("#ordCount").textContent = orders.length; renderOrders();
+}
 function renderOrders(){
-  $('#orders').innerHTML=orders.length?orders.map((o,i)=>{const st=o.mode=='buy'?STEPS:STEPS.filter(s=>s!="일본 구매");return `<div class="card">
-   <div class="ohead"><h3>${esc(o.name)}</h3><span class="note">${esc(o.id)} · ${esc(o.when)} · ${o.mode=='buy'?'구매대행':'배송대행'} · ${esc(o.total)}</span></div>
-   <ol class="steps">${st.map((s,k)=>`<li class="${k<=o.step?'done':''}">${s}</li>`).join('')}</ol>
-   <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-next="${i}" ${o.step>=st.length-1?'disabled':''}>다음 단계로 (흉내내기)</button><button data-del="${i}">삭제</button></div></div>`}).join(''):`<div class="empty">아직 신청한 상품이 없어요. 알림 피드에서 '대신 사 주세요'를 눌러 보세요.</div>`;
+  if (online && me) {
+    $("#orders").innerHTML = orders.length ? orders.map(o => `<div class="card"><div class="ohead"><h3>${esc(o.name)}</h3><span class="note">${esc(o.id)} · ${esc(o.when)} · ${o.mode === "buy" ? "구매대행" : "배송대행"} · ${esc(o.total)}</span></div>
+      <p><span class="ostat">${esc(o.label)}</span>${o.tracking ? ` <span class="note">송장 ${esc(o.tracking)}</span>` : ""}</p>
+      <ol class="steps">${o.steps.map((s, k) => `<li class="${o.step >= 0 && k <= o.step ? "done" : ""}">${["신청","결제 완료","현지 구매","창고 도착","검수·포장","항공 출발","통관","배송 완료"][["requested","paid","purchased","at_warehouse","inspected","shipped","customs","delivered"].indexOf(s)]}</li>`).join("")}</ol>
+      ${o.photos.length ? `<p>${o.photos.map(p => `<a href="${p}" target="_blank" rel="noopener">검수 사진</a>`).join(" · ")}</p>` : ""}
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${o.status === "requested" ? `<button class="pri" data-pay="${o.sid}">결제하기</button><button data-cancel="${o.sid}">취소</button>` : ""}
+      ${["paid", "purchased"].includes(o.status) ? `<button data-refund="${o.sid}">환불 요청</button>` : ""}</div></div>`).join("")
+      : `<div class="empty">아직 신청한 상품이 없어요.<br>입고 알림 피드에서 '대신 사 주세요'를 눌러 보세요 🎀</div>`;
+    return;
+  }
+  $("#orders").innerHTML = orders.length ? orders.map((o, i) => { const st = o.mode === "buy" ? STEPS : STEPS.filter(s => s !== "현지 구매");
+    return `<div class="card"><div class="ohead"><h3>${esc(o.name)}</h3><span class="note">${esc(o.id)} · ${esc(o.when)} · ${o.mode === "buy" ? "구매대행" : "배송대행"} · ${esc(o.total)}</span></div>
+      <ol class="steps">${st.map((s, k) => `<li class="${k <= o.step ? "done" : ""}">${s}</li>`).join("")}</ol>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-next="${i}" ${o.step >= st.length - 1 ? "disabled" : ""}>다음 단계로 (흉내내기)</button><button data-del="${i}">삭제</button></div></div>`; }).join("")
+    : `<div class="empty">아직 신청한 상품이 없어요.<br>입고 알림 피드에서 '대신 사 주세요'를 눌러 보세요 🎀</div>`;
 }
-$('#orders').onclick=e=>{const n=e.target.closest('[data-next]'),d=e.target.closest('[data-del]');if(n){orders[+n.dataset.next].step++}if(d){orders.splice(+d.dataset.del,1)}store.set('ck_orders',orders);$('#ordCount').textContent=orders.length;renderOrders()};
+$("#orders").onclick = async e => {
+  if (online && me) {
+    const b = e.target.closest("[data-pay],[data-cancel],[data-refund]"); if (!b) return;
+    try {
+      if (b.dataset.pay) await pay({id: b.dataset.pay});
+      if (b.dataset.cancel && confirm("신청을 취소할까요?")) await api(`/api/orders/${b.dataset.cancel}/cancel`, {method: "POST"});
+      if (b.dataset.refund && confirm("환불을 요청할까요?")) await api(`/api/orders/${b.dataset.refund}/refund-request`, {method: "POST"});
+    } catch (err) { toast("앗!", err.message) }
+    return loadOrders();
+  }
+  const n = e.target.closest("[data-next]"), d = e.target.closest("[data-del]");
+  if (n) orders[+n.dataset.next].step++;
+  if (d) orders.splice(+d.dataset.del, 1);
+  store.set("ck_orders", orders); $("#ordCount").textContent = orders.length; renderOrders();
+};
 
-renderChips();renderFeed();calc();$('#ordCount').textContent=orders.length;
+/* ────────── 서버 연결 ──────────
+   uvicorn backend.app.main:app 로 띄운 서버에서 이 화면을 열면(http://127.0.0.1:8000) 실제 API 를 써요.
+   파일을 더블클릭해서 열면(file://) 지금처럼 예시 데이터와 localStorage 로 동작해요. */
+let online = false, me = null, token = localStorage.getItem("ck_token") || "";
+async function api(path, opts = {}){
+  const r = await fetch(path, {method: opts.method || "GET", body: opts.body ? JSON.stringify(opts.body) : undefined,
+    headers: {"Content-Type": "application/json", ...(token ? {"Authorization": "Bearer " + token} : {})}});
+  const data = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) throw new Error(typeof data?.detail === "string" ? data.detail : "요청을 처리하지 못했어요 (" + r.status + ")");
+  return data;
 }
+const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.round(m / 60) + "시간 전" : Math.round(m / 1440) + "일 전" };
+async function loadWishes(){
+  wishes = (await api("/api/me/watches")).map(w => ({url: w.url, pid: w.product_id, title: w.title, available: w.available, store: (STORES.find(s => s.name === w.store) || {}).id}));
+}
+async function loadFeed(){
+  const events = await api(me ? "/api/events" : "/api/events");
+  feed = events.map(e => ({k: e.kind === "restock" ? "re" : "new", c: e.characters[0] || null, cs: e.characters, s: (STORES.find(s => s.name === e.store) || {}).id,
+    orig: e.title || e.handle, ko: e.title || e.handle, p: e.price_minor == null ? 0 : e.price_minor / 100, lim: false, ago: ago(e.detected_at), url: e.product_url, cart: e.cart_url}));
+}
+function renderAcct(){
+  $("#acct").hidden = false;
+  $("#acct").innerHTML = (me
+    ? `<span class="live">서버 연결됨</span><b>${esc(me.nickname)}</b> 님 <button id="logoutBtn">로그아웃</button>`
+    : `<span class="live">서버 연결됨</span><a class="kakao" href="#" data-oauth="kakao">카카오로 시작</a><a href="#" data-oauth="google">구글로 시작</a><button id="devLogin">닉네임으로 시작(개발용)</button>`);
+}
+$("#acct").onclick = async e => {
+  const oauth = e.target.closest("[data-oauth]");
+  if (oauth) {                                 // 로그인 시작: 이 브라우저만 아는 무작위 값(nonce)을 만들어 두고 같이 보냄
+    e.preventDefault();
+    const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem("ck_login_nonce", nonce);
+    location.href = `/api/auth/${oauth.dataset.oauth}/login?nonce=${nonce}`;
+    return;
+  }
+  if (e.target.id === "logoutBtn") { localStorage.removeItem("ck_token"); location.reload() }
+  if (e.target.id === "devLogin") {
+    const nick = prompt("닉네임을 적어 주세요 (개발용 로그인)", "콕친구"); if (!nick) return;
+    try { const d = await api("/api/auth/dev-login", {method: "POST", body: {nickname: nick}}); token = d.token; localStorage.setItem("ck_token", token); await connect() }
+    catch (err) { toast("로그인 실패", err.message) }
+  }
+};
+$("#quiet").onchange = async () => {
+  if (!me) return;
+  me = await api("/api/me", {method: "PATCH", body: $("#quiet").checked ? {quiet_start: 0, quiet_end: 7} : {quiet_off: true}});
+};
+async function connect(){
+  if (!location.protocol.startsWith("http")) return;          // 파일로 열었음 → 예시 모드
+  if (location.hash.startsWith("#token=")) {                   // 카카오·구글 로그인에서 돌아옴
+    const h = new URLSearchParams(location.hash.slice(1)), mine = sessionStorage.getItem("ck_login_nonce");
+    sessionStorage.removeItem("ck_login_nonce"); history.replaceState(null, "", location.pathname);
+    if (mine && h.get("nonce") === mine) { token = h.get("token"); localStorage.setItem("ck_token", token) }
+    else toast("로그인 확인 실패", "이 화면에서 시작한 로그인이 아니라서 무시했어요. 다시 로그인해 주세요.");
+  }
+  try { await api("/api/health") } catch { return }
+  online = true;
+  const [franchises, stores, fx] = await Promise.all([api("/api/franchises"), api("/api/stores"), api("/api/fx")]);
+  Object.keys(BRANDS).forEach(k => delete BRANDS[k]);
+  franchises.forEach(f => BRANDS[f.code] = {name: f.name_ko, chars: Object.fromEntries(f.characters.map(c => [c.code, [c.name_ko, c.color]]))});
+  STORES.length = 0;
+  stores.forEach(s => STORES.push({id: "s" + s.id, name: s.name, url: s.base_url, flag: s.currency === "USD" ? "미국" : "일본", cur: s.currency, brands: s.franchise_codes, off: !s.enabled}));
+  storesOn = STORES.filter(s => !s.off).map(s => s.id);
+  if (!BRANDS[brand]) brand = Object.keys(BRANDS)[0];
+  $("#jpy").value = fx.JPY; $("#usd").value = fx.USD;
+  me = null;
+  if (token) { try { me = await api("/api/me") } catch { token = ""; localStorage.removeItem("ck_token") } }
+  if (!me) { wishes = []; orders = []; $("#ordCount").textContent = 0 }   // 로그인 전: 서버 데이터만 보여 줌
+  if (me) {
+    subs = await api("/api/me/subscriptions"); await loadWishes(); await loadOrders();
+    $("#quiet").checked = me.quiet_start === 0 && me.quiet_end === 7; $("#tg").checked = me.telegram_linked;
+  }
+  await loadFeed();
+  $("#sim").hidden = true;
+  $("#feedNote").textContent = "감시 워커(python -m backend.app.worker)가 공식몰에서 찾은 실제 입고 소식이에요. 원화는 서버 환율로 계산한 대략적인 값이에요.";
+  renderAcct(); renderStats(); renderAll(); calc(); serverCalc();
+}
+
+renderStats(); renderAll(); calc(); $("#ordCount").textContent = orders.length;
+connect();
 </script>
 </body>
 </html>

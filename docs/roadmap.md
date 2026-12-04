@@ -2,6 +2,9 @@
 
 진행할 때마다 체크한다. 한 단계가 끝나면 사용자에게 직접 실행해 볼 방법을 알려주고 커밋한다.
 
+> **2026-12-04 메모:** 이 프로젝트는 **가상 서비스**로 진행한다(사용자 결정). 사업자 등록·PG 계약·실제 신고처럼 현실의 절차가 필요한 항목은
+> **코드와 문서로 준비까지** 하고(가상 PG, 약관 초안 등), 실제로 출시하기로 할 때 다시 확인한다. 이런 항목은 `(가상)`으로 표시했다.
+
 ## 0단계 — 프로토타입 (완료)
 - [x] 재입고 감시기 `monitor/monitor.py` (Shopify products.json, 캐릭터 판별, 디스코드/콘솔 알림)
 - [x] 모의 데이터 + 단위 테스트
@@ -16,34 +19,42 @@
   - [ ] (참고) Shopify 공식 에이전트 API(UCP)도 공식 문서로 검토 — 인증·이용 조건 확인
 - [x] 개발 환경 안내: 가상환경 만들기, `requirements.txt` (수업 01) — README "개발 환경 만들기"
 - [x] **DB 설계** (수업 06 순서): 업무 분석 → 개념 → 논리 ERD → 물리 모델 → `docs/create.sql` — [`docs/db-design.md`](db-design.md), 테스트 `tests/test_db_schema.py`
-- [ ] `backend/` FastAPI 프로젝트 생성 — 수업 21의 파일 구조(`app/main.py`·`database.py`·`models.py`·`schemas.py`·`crud.py`·`routes.py`), `requirements.txt`에 fastapi·uvicorn·sqlmodel 추가, `.env`
-- [ ] ORM 모델: `docs/create.sql`의 표 10개를 `models.py` 클래스로 (users, characters, stores, products, variants, product_characters, subscriptions, watches, stock_events, notifications)
-- [ ] 감시기를 DB 저장 방식으로 변경 (state.json → DB), 감시 루프를 백엔드와 분리된 워커로 실행
-- [ ] API: 캐릭터 목록, 구독 추가/삭제, 찜 추가/삭제(상품 링크 붙여넣기), 최근 입고 이벤트 목록
-- [ ] 텔레그램 봇 알림 (`/start` 로 가입, 캐릭터 버튼으로 구독, 상품 링크를 보내면 찜)
-- [ ] `prototype.html`의 알림 탭을 실제 API에 연결 — 재입고가 '상품 찜' 방식으로 바뀐 것 화면에 반영
-- [ ] 알림 지연 측정 로그 (입고 감지 시각 → 발송 시각) — 특히 신상품이 공식몰에 공개된 뒤 **사이트맵에 반영되기까지 걸리는 시간** 확인
+- [x] `backend/` FastAPI 프로젝트 생성 — 수업 21의 파일 구조(`app/main.py`·`database.py`·`models.py`·`schemas.py`·`crud.py`·`routes.py`), `requirements.txt`, `.env` (2026-12-04)
+- [x] ORM 모델: `docs/create.sql`의 알림 표 14개 + 구매대행 표 7개 + 감시기 기억 표 → `models.py` (SQLAlchemy 2.0). 설계도와 칸이 같은지 테스트가 확인
+- [x] 감시기를 DB 저장 방식으로 변경 (state.json → `monitor_state` 표), 감시 루프를 웹 서버와 분리된 **워커**로 실행 (`python -m backend.app.worker`)
+- [x] API: 브랜드·캐릭터 목록, 구독 추가/삭제, 찜 추가/삭제(상품 주소 붙여넣기), 최근 입고 소식·내 입고 소식, 공지 → `/docs`
+- [x] 텔레그램 봇 알림 (`/start` 로 가입, 브랜드·캐릭터 버튼으로 구독, 상품 주소를 보내면 찜, `/quiet 0 7`)
+- [x] `prototype.html`의 알림 탭을 실제 API에 연결 — 서버에서 열면 API, 파일로 열면 예시 데이터
+- [x] 알림 지연 측정 로그 — 감시기는 `latency.csv`(공식몰 공개 `published_at` → 알림), 워커는 `/api/metrics/latency`(감지 → 발송)
+  - [ ] 실제 운영 데이터가 쌓이면 **사이트맵 반영까지 걸리는 시간**을 정리해 research.md 에 기록
 
 ## 2단계 — 감시 범위 넓히기
-- [ ] 상점별 수집기 구조로 리팩터링 (`collectors/shopify.py`, 이후 사이트별 파일)
-- [ ] 나가노 마켓 등 다른 Shopify 몰 추가 (먼저 Shopify인지 확인)
-- [ ] 공식 X 계정 공지(예약·추첨 소식) 알림 — 공식 API/RSS 등 허용된 방법만
-- [ ] 조용한 시간(밤 12시~7시) 설정, 같은 상품 중복 알림 방지
+- [x] 상점별 수집기 구조로 리팩터링 (`monitor/collectors/shopify.py`, `jsonld.py` — 같은 함수 이름의 '어댑터')
+- [x] **전 세계 Shopify 공식몰로 확장** (2026-12-04): 후보 14곳을 robots.txt·사이트맵·상품 `.js`로 확인 → 6곳 추가(나가노 마켓, 치이카와 모구모구 혼포, 산리오 미국, 토키도키, 라인프렌즈 미국). 브랜드·캐릭터 사전을 `monitor/franchises.json`으로 분리, 상점별 통화(JPY/USD), `브랜드:캐릭터` 구독·브랜드 전체 구독
+- [x] 프로토타입을 여성 타깃 **귀엽뽀짝 핑크 디자인**으로 새로 만듦 (브랜드 탭, 공식몰, 찜, 엔·달러 피드)
+- [x] Shopify가 아닌 인기 공식몰 수집기: **JSON-LD 수집기**(상품 페이지의 schema.org Product) — 산리오 일본, 포켓몬센터, 팝마트, 젤리캣, 스미스키, 소니엔젤, 산엑스 7곳을 `enabled: false`로 등록, 모의 팝마트로 테스트 (가상)
+  - [ ] 실제로 켜기 전에 몰마다 robots.txt·이용 약관·JSON-LD 유무 확인 → 확인되면 `enabled: true`, 막혀 있으면 후보에서 뺌
+- [x] 브랜드 추가: 포켓몬, 팝마트(라부부), 젤리캣, 스미스키, 소니엔젤, 산엑스(리락쿠마·스밋코) → 브랜드 12개·캐릭터 61명. '긴 키워드 먼저' 규칙(코리락쿠마 ≠ 리락쿠마)
+  - [ ] 스퀴시멜로우(Shopify, 사이트맵 없음), 미피는 수집 방법을 찾으면 추가
+- [x] 미국 공식몰 한국 배송·배대지 정책 정리 (research.md — 가정값, 실제 확인 필요 표시)
+- [x] 공식 공지 알림 — 공식몰 블로그 **RSS/Atom** 피드(유료 X API 대신). 새 글을 그 브랜드 구독자에게 `📣 [공지]`
+- [x] 조용한 시간(사람마다 `quiet_hours`, 밤 알림은 모았다가 아침에) + 같은 알림 30분 중복 방지
 
-## 3단계 — 구매대행 (소량 수동 운영부터)
-- [ ] 신청 API: 상품 링크·수량·옵션·받는 분 정보 저장 (통관부호 암호화)
-- [ ] 영문 주소 변환을 행정안전부 도로명주소 영문 API로 교체
-- [ ] 비용 계산 서버로 이동 (실시간 환율 API, 무게별 배송비 표는 설정 파일)
-- [ ] 주문 상태 흐름: 신청 → 결제 → 일본 구매 → 창고 도착 → 검수·포장 → 항공 출발 → 통관 → 배송 완료 (+ 취소·환불)
-- [ ] 관리자 화면: 신청 목록, 상태 변경, 검수 사진 업로드
-- [ ] 결제(PG) 연동 — 사업자 등록 후
-- [ ] 일본 창고 파트너 선정 (직접 창고 X)
+## 3단계 — 구매대행 (가상 운영)
+- [x] 신청 API: 상품 링크·수량·옵션·받는 분 정보 저장, **통관부호·전화번호는 암호화**(Fernet), 화면에는 가린 값
+- [x] 영문 주소 변환을 행정안전부 도로명주소 영문 API로 교체 (`JUSO_ENG_API_KEY` 있으면 API, 없으면 간이 변환)
+- [x] 비용 계산 서버로 이동 (`/api/quote`, 실시간 환율 `LIVE_EXCHANGE=1`, 무게별 배송비 표는 `backend/app/data/pricing.json`)
+- [x] 주문 상태 흐름: 신청 → 결제 → 현지 구매 → 창고 도착 → 검수·포장 → 항공 출발 → 통관 → 배송 완료 (+ 결제 전 취소, 결제 후 환불 요청 → 환불 완료). 단계 건너뛰기 금지, 배송대행은 '현지 구매' 없음
+- [x] 관리자 화면 `/admin`: 신청 목록·상태로 거르기, 상태 변경, 송장 번호, 검수 사진 업로드, 알림 지표
+- [x] 결제(PG) 연동 — 가상 PG(mock)로 준비→승인→환불 흐름 완성, 토스페이먼츠 승인·취소 API 코드 준비 (`PG_PROVIDER=toss`) (가상)
+- [x] 해외 창고 파트너 — 도쿄·오리건 가상 파트너를 `warehouses` 표로, 통화에 따라 자동 배정 (가상)
 
 ## 4단계 — 출시 준비
-- [ ] 로그인 (카카오/구글)
-- [ ] React(Vite)로 프론트 이전 여부 결정
-- [ ] 배포 (Docker, 클라우드), PostgreSQL 전환
-- [ ] 이용약관·개인정보처리방침, 통신판매업 신고, 관세청 전자상거래업자 부호 등록 검토
+- [x] 로그인 (카카오/구글 OAuth, state 서명으로 CSRF 방지, `ADMIN_EMAILS` 로 관리자) + 개발용 닉네임 로그인(`DEV_LOGIN`)
+- [x] React(Vite)로 프론트 이전 여부 결정 → **지금은 안 옮김**, 옮길 조건을 정함 ([`decisions.md`](decisions.md) ADR-1)
+- [x] 배포 (Dockerfile, docker-compose: web·worker·telegram·PostgreSQL), PostgreSQL 전환은 `DATABASE_URL` 하나로
+- [x] 이용약관·개인정보처리방침 초안(`/legal/terms`, `/legal/privacy`), 신청서에 국외 이전 동의, 통신판매업 신고·관세청 전자상거래업자 부호는 [`launch-checklist.md`](launch-checklist.md)에 정리 (가상)
+- [ ] (실제 출시 때) 사업자 등록·신고, PG 계약, 도메인·HTTPS, Alembic 마이그레이션, 사진 저장소(S3) — launch-checklist.md
 
 ## 나중 (경쟁 강함, 후순위)
 - [ ] 역직구: 한국 상품을 해외 고객에게 (참고: 딜리버드코리아)

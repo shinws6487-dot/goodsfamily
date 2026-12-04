@@ -15,6 +15,51 @@
 - **치이카와 모구모구 혼포 온라인** — 일본 국내 배송만 — https://chiikawamogumogu.shop/pages/faq
 - **한국: 용산 치이카와샵** (아이파크몰, 2026-02-27 오픈) — 오픈런·품절이 잦음 — https://popga.co.kr/content/magazine/113
 
+## 전 세계 공식몰 후보 확인 (2026-12-04, 직접 요청해서 확인)
+후보마다 robots.txt·sitemap.xml 2번만 요청(요청 사이 2초). Shopify이고 상품 사이트맵이 있으면 지금 감시기 방식(사이트맵 + 상품 `.js`)이 통합니다.
+
+| 공식몰 | 브랜드 | 결과 |
+|---|---|---|
+| chiikawamarket.jp | 치이카와 | ✅ Shopify, 상품 사이트맵 11개 |
+| nagano-market.jp | 나가노 캐릭터즈 | ✅ Shopify, 3개 (상품명 앞에 `ナガノキャラクターズ`) |
+| chiikawamogumogu.shop | 치이카와 | ✅ Shopify, 1개 (상품명 끝에 캐릭터, 브랜드 접두어 없음) |
+| www.sanrio.com | 산리오(미국) | ✅ Shopify, 4개, USD. 태그 `Character:Hello Kitty` |
+| www.tokidoki.it | 토키도키 | ✅ Shopify, 1개, USD(`/meta.json`: country US). 헬로키티 콜라보 상품 많음 |
+| store.linefriends.com | BT21·라인프렌즈 | ✅ Shopify, 2개, USD. 미니니·K팝 콜라보 많음 |
+| www.squishmallows.com | 스퀴시멜로우 | ⚠️ Shopify지만 상품 사이트맵 없음 |
+| shop.sanrio.co.jp | 산리오(일본) | ❌ Shopify 아님 |
+| www.jellycat.com | 젤리캣 | ❌ 사이트맵 404 |
+| www.smiski.com · www.sonnyangel.com | 스미스키·소니엔젤 | ❌ Shopify 아님 |
+| www.popmart.com | 팝마트(라부부) | ❌ Shopify 아님 |
+| www.pokemoncenter.com | 포켓몬 | ❌ Shopify 아님 |
+| www.loungefly.com | 라운지플라이 | ❌ 사이트맵 404 |
+
+## Shopify 가 아닌 몰 — JSON-LD 수집기 후보 (2026-12-04, 가상 설정)
+실제로 요청해 보지 않았습니다. `config.example.json`에 `enabled: false, verified: false`로만 넣어 두었고, 켜기 전에 아래를 확인합니다.
+robots.txt(상품 경로·사이트맵 허용 여부) → 사이트맵에 상품 주소가 있는지 → 상품 페이지에 schema.org `Product` JSON-LD 가 있는지 → 이용 약관의 자동 수집 조항.
+
+| 공식몰 | 브랜드 | 설정한 상품 주소 앞부분 (추정) |
+|---|---|---|
+| shop.sanrio.co.jp | 산리오 일본 | `/item/` |
+| www.pokemoncenter-online.com | 포켓몬 | `/` |
+| www.popmart.com | 팝마트(라부부) | `/us/products/` |
+| www.jellycat.com | 젤리캣 | `/` |
+| www.smiski.com · www.sonnyangel.com | 스미스키 · 소니엔젤 | `/products/` |
+| www.san-x.co.jp | 산엑스(리락쿠마·스밋코) | `/products/` |
+
+## 미국 공식몰의 한국 배송·배대지 (가정 — 실제 확인 필요)
+| 몰 | 한국 직배송 | 우리 서비스의 기본 경로 |
+|---|---|---|
+| 산리오 미국 | 확인 필요 (국제 배송 국가 목록은 결제 화면에서 확인) | 오리건 파트너 창고 → 항공 → 한국 |
+| 토키도키 | 확인 필요 | 같음 |
+| 라인프렌즈 미국 | 확인 필요 (한국은 국내 라인프렌즈 스토어가 따로 있음) | 같음 |
+- 오리건주는 판매세가 없어 배대지로 흔히 쓰임 → 가상 창고를 오리건으로 둠 (`backend/app/data/warehouses.json`).
+- 미국발 목록통관 면세 한도 $200 (일반 $150). 같은 날 들어온 물건은 합산될 수 있음.
+- 비용 표(현지 배송비 $8, $75 이상 무료 / 국제 배송 0.5kg 18,000원~)는 `backend/app/data/pricing.json`의 **가정값**.
+
+## 공식 공지 수집
+- 공식 X(트위터) API 는 유료·제한이 많아서, 공식몰 **블로그 RSS/Atom** 으로 대신함. Shopify 블로그는 `/blogs/{블로그이름}.atom` 형식 (치이카와 마켓 공지: `/blogs/info.atom` — 실제 요청은 아직 안 함).
+
 ## 되팔이(전매) 분위기
 - 메루카리: 2026-05 해피세트 치이카와 장난감 출품 금지, AI+목시 감시 — https://gourmet.watch.impress.co.jp/docs/news/2107145.html
 - 야후 플리마/옥션도 출품 금지 — https://ascii.jp/elem/000/004/402/4402496/
@@ -40,4 +85,4 @@
 | 배대지 | 이하넥스, 쿠로로지 등 | 개인 일본 주소 제공 → 한국 배송 |
 | 역직구 | 딜리버드코리아 | 배송대행·구매대행·드롭쉬핑, 2026 상반기 거래 70%+ K팝·K패션 — https://www.delivered.co.kr/about-us |
 
-**빈틈(차별점 후보):** 치이카와처럼 "캐릭터 단위로 구독하는 한국어 재입고 알림"은 찾지 못함.
+**빈틈(차별점 후보):** 치이카와처럼 "캐릭터 단위로 구독하는 한국어 재입고 알림"은 찾지 못함. 특히 **일본·미국 여러 공식몰을 한곳에서, 캐릭터별로** 모아 주는 한국어 서비스는 없음.

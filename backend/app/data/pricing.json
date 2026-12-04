@@ -1,0 +1,20 @@
+{
+  "_설명": "구매대행 비용 계산 표 (가상 운영 가정값). 숫자를 바꾸면 코드 수정 없이 견적이 바뀝니다.",
+  "fx_krw": {"JPY": 9.3, "USD": 1450},
+  "currency_country": {"JPY": "JP", "USD": "US"},
+  "fee_rate": 0.08,
+  "fee_min_krw": 3000,
+  "forward_base_krw": 3000,
+  "local_shipping": {
+    "JPY": {"fee": 750, "free_over": 5000, "label": "일본 내 배송비"},
+    "USD": {"fee": 8,   "free_over": 75,   "label": "미국 내 배송비"}
+  },
+  "intl_shipping_krw": {
+    "JP": [[0.5, 12000], [1, 15000], [2, 21000], [3, 27000], [5, 38000]],
+    "US": [[0.5, 18000], [1, 24000], [2, 34000], [3, 44000], [5, 62000]]
+  },
+  "extra_per_kg_krw": {"JP": 6000, "US": 9000},
+  "duty_free_usd": {"default": 150, "US": 200},
+  "duty_rate": 0.08,
+  "vat_rate": 0.10
+}

@@ -1,11 +1,16 @@
 # 콕알림 (kokalim)
 
-해외 공식몰에 좋아하는 캐릭터 굿즈가 들어오면 바로 알려 주고, 원하면 구매대행으로 한국 집까지 받게 해 주는 개인 프로젝트입니다. 첫 대상은 치이카와(먼작귀) 굿즈입니다.
+전 세계 캐릭터 굿즈 공식몰에 좋아하는 캐릭터 굿즈가 들어오면 바로 알려 주고, 원하면 구매대행으로 한국 집까지 받게 해 주는 개인 프로젝트입니다.
+
+실제로 확인해 지켜보는 공식몰은 6곳입니다. 🇯🇵 치이카와 마켓 · 나가노 마켓 · 치이카와 모구모구 혼포 / 🇺🇸 산리오 · 토키도키 · 라인프렌즈(BT21). 산리오 일본·포켓몬센터·팝마트 등 7곳은 JSON-LD 수집기로 준비만 해 두었습니다(가상). 브랜드 12개, 캐릭터 61명 — 목록은 [`monitor/franchises.json`](monitor/franchises.json).
+
+> 가상 서비스로 진행하는 개인 프로젝트입니다. 결제는 가상 PG, 약관은 초안입니다.
 
 - 프로젝트 맥락·원칙·현재 상태: [`CLAUDE.md`](CLAUDE.md)
 - 할 일: [`docs/roadmap.md`](docs/roadmap.md)
 - 조사 자료: [`docs/research.md`](docs/research.md) · 우려점: [`docs/concerns.md`](docs/concerns.md)
 - DB 설계: [`docs/db-design.md`](docs/db-design.md) · 개념 노트(복습용): [`docs/study-notes.md`](docs/study-notes.md)
+- 결정 기록: [`docs/decisions.md`](docs/decisions.md) · 출시 체크리스트: [`docs/launch-checklist.md`](docs/launch-checklist.md)
 
 ## 개발 환경 만들기 (처음 한 번, 수업 01)
 가상환경은 **프로젝트별 작업방**입니다. 다른 프로젝트의 패키지 버전과 섞이지 않게 해 줍니다.
@@ -27,11 +32,23 @@ Copy-Item config.example.json config.json     # 연락처(contact)·구독자·�
 python monitor.py --once                      # 실제 공식몰 한 번 확인 (첫 실행은 기준선만 저장)
 ```
 - 알림은 두 종류입니다.
-  - **신상품**: 구독자의 `characters`(예: `"usagi"`)에 해당하는 캐릭터 신상품이 공식몰 사이트맵에 올라오면 알림.
-  - **재입고**: 구독자의 `watch`에 넣은 상품 주소(예: `https://chiikawamarket.jp/products/4589468448334`)가 품절에서 재고 있음으로 바뀌면 알림.
+  - **신상품**: 구독자의 `characters`에 해당하는 신상품이 공식몰 사이트맵에 올라오면 알림. `"sanrio:kuromi"`(쿠로미만), `"sanrio:*"`(산리오 전부), `"all"`(전부).
+  - **재입고**: 구독자의 `watch`에 넣은 상품 주소(예: `https://www.sanrio.com/products/…`)가 품절에서 재고 있음으로 바뀌면 알림. 주소의 도메인으로 어느 공식몰인지 찾습니다.
+- 새 공식몰은 `config.json`의 `stores`에 `url`·`currency`(JPY/USD)·`franchises`를 넣고, 새 브랜드는 `franchises.json`에 캐릭터와 키워드를 넣으면 됩니다. (Shopify 공식몰만 가능)
 - `config.json`의 `"contact"`에 연락처가 없으면 실제 공식몰에는 접속하지 않습니다. 공식몰에 보내는 User-Agent에 들어가는 값입니다.
 - 공용 디스코드 웹후크는 `.env.example`을 `.env`로 복사해서 `DISCORD_WEBHOOK=`에 적습니다.
-화면 프로토타입은 `frontend/prototype.html`을 브라우저로 열면 됩니다.
+화면 프로토타입은 `frontend/prototype.html`을 브라우저로 열면 됩니다(예시 데이터).
+
+## 백엔드 실행 (FastAPI, 수업 21)
+```powershell
+pip install -r requirements.txt
+Copy-Item .env.example .env                    # 예시 그대로 두면 개발용 (SQLite, 가상 결제, DEV_LOGIN=1 닉네임 로그인)
+uvicorn backend.app.main:app --reload          # 처음 켤 때 표와 기본 데이터를 만듦
+```
+- `http://127.0.0.1:8000` 고객 화면(로그인 → 구독·찜·구매대행 신청·가상 결제), `/admin` 관리자 화면, `/docs` API 시험
+- 감시 워커(다른 창에서): `python -m backend.app.worker --once` — `.env` 의 `MONITOR_CONTACT`가 있어야 실제 공식몰에 접속
+- 텔레그램 봇: `.env` 에 `TELEGRAM_BOT_TOKEN` 을 넣고 `python -m backend.app.telegram_bot`
+- 배포: `docker compose up -d --build` (PostgreSQL 포함) — [`docs/launch-checklist.md`](docs/launch-checklist.md)
 
 ## Claude Code로 이어서 작업하기
 `START_HERE.md`를 보세요.

@@ -25,11 +25,11 @@
 PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. 커밋·푸시·PR은 사용자가 요청하거나 동의했을 때만 한다.
 
 ## 서비스 한 줄 요약
-해외(우선 일본) 공식 굿즈몰에 **좋아하는 캐릭터 굿즈가 재입고/신상품으로 올라오면 즉시 알리고 공식몰로 바로 보내 주는 서비스**, 그리고 원하면 **구매대행·배송대행으로 한국 집까지** 받게 해 주는 서비스. 첫 타깃은 치이카와(먼작귀) 굿즈.
+**전 세계 인기 캐릭터 굿즈 공식몰**(일본·미국 …)에 **좋아하는 캐릭터 굿즈가 재입고/신상품으로 올라오면 즉시 알리고 공식몰로 바로 보내 주는 서비스**, 그리고 원하면 **구매대행·배송대행으로 한국 집까지** 받게 해 주는 서비스. 치이카와로 시작해 산리오·BT21·라인프렌즈·토키도키·나가노 캐릭터즈로 넓힘(2026-12-04). **주요 사용자는 여성 굿즈 팬** → 화면은 귀엽고 핑크빛 나는 디자인.
 
 ## 핵심 요구사항
 1. **입고 알림** — 링크 한 번에 공식몰 상품/장바구니로 이동.
-   - **신상품**: 캐릭터별 구독(예: 우사기만). 그 캐릭터 신상품이 올라오면 구독자에게만 알림.
+   - **신상품**: 캐릭터별 구독(`chiikawa:usagi`, `sanrio:kuromi`) 또는 브랜드 전체 구독(`sanrio:*`). 그 신상품이 올라오면 구독자에게만 알림.
    - **재입고**: 상품 단위 **찜**. 찜한 상품이 품절 → 재고 있음으로 바뀌면 찜한 사람에게만 알림. (공식몰이 전체 상품 목록 조회를 막고 있어서, 2026-12-03 캐릭터 단위 → 상품 찜 방식으로 변경)
 2. **구매대행** — 해외 결제·일본 주소·영문 주소 변환 같은 번거로움을 대신 처리. 한국 주소 → 영문 주소 자동 변환, 예상 비용(수수료·국제배송·관부가세) 계산, 진행 단계 조회.
 3. (여자친구 아이디어에서 채택) **배송대행(배대지) 옵션**, **쇼핑몰에 없는 상품도 링크로 요청**.
@@ -38,23 +38,32 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 ## 꼭 지킬 원칙 (어기지 말 것)
 - **자동 구매(오토바이) 기능은 만들지 않는다.** 알림과 링크까지만. 결제 버튼은 사람이 누른다. (일본은 되팔이에 매우 민감, 공식몰 약관 위험)
 - **공식몰 감시 주기는 최소 60초**(한 주기 안에서 요청 사이에는 1.5초씩 쉼, 찜 상품은 한 번에 10개까지 돌아가며 확인), 실패(429/503) 시 점점 길게 쉬고 `Retry-After`를 따른다. User-Agent에 연락처 표기(`config.json`의 `contact`, 없으면 접속 거부). 공식몰 서버에 부담 주지 않기.
-- **캐릭터 그림·로고·공식 이미지를 넣지 않는다.** (저작권) UI는 색 동그라미 + 이름 텍스트로 표현. 상품 이미지는 공식몰 링크로 대신.
+- **캐릭터 그림·로고·공식 이미지를 넣지 않는다.** (저작권·상표) UI는 색 동그라미 + 이름 텍스트로 표현. 상품 이미지는 공식몰 링크로 대신. 브랜드 이름은 "어느 몰의 무슨 상품인지" 알리는 용도로만 쓰고, 공식 서비스인 것처럼 보이게 하지 않는다.
+- **새 공식몰은 확인부터.** robots.txt·사이트맵·상품 `.js`(또는 JSON-LD)를 몇 번만 요청해 확인하고(요청 사이 2초 이상), 막혀 있으면 우회하지 않고 후보에서 뺀다. 확인 전인 몰은 `enabled: false`.
+- **결제 금액은 서버가 정한다.** 화면이 보낸 금액은 믿지 않고 주문의 `total_krw` 와 비교한다. 상태 변경은 `order_flow.py` 의 표로만.
 - 개인통관고유부호·주소·전화번호는 개인정보다. 로그에 찍지 말고, DB에 넣을 때는 암호화 계획을 세우고, 테스트 데이터는 가짜만 쓴다.
 - 비밀값(디스코드 웹후크, 텔레그램 토큰, DB 비번)은 `.env`에만. 절대 커밋하지 않는다.
 
-## 현재 상태 (2026-12-03)
+## 현재 상태 (2026-12-04) — 로드맵 0~4단계 코드 완료, **가상 서비스**로 진행 중
+사용자 결정(2026-12-04): 이 프로젝트는 가상이므로 사업자·PG·신고 같은 현실 절차는 코드·문서로 준비만 하고(가상 PG, 약관 초안), 실제 출시할 때 다시 논의한다. 그래도 공식몰 접속 원칙(아래)은 그대로 지킨다.
+
 | 경로 | 상태 |
 |---|---|
-| `monitor/monitor.py` | ✅ 동작 (**실제 치이카와 마켓에서 확인, 2026-12-03**). ① 신상품: 마지막 상품 사이트맵에서 처음 보는 상품 → `.js`로 정보 확인 → 캐릭터 판별 → 캐릭터 구독자에게 알림. ② 재입고: 찜한 상품만 `/products/{handle}.js`로 variant `available` 변화 감지 → 찜한 사람에게 알림. 한 회차 요청 약 4번·7초. 콘솔/디스코드 알림, 같은 채널 중복 전송 방지, 전송 실패 알림은 `_outbox`에 남겨 1시간 동안 재시도. 표준 라이브러리만 사용. |
-| `monitor/config.example.json` | 실제 감시 설정 예시 (복사해서 `config.json`으로 사용, `config.json`은 git 제외). `contact`(연락처), 구독자별 `characters`(신상품)·`watch`(찜 상품 주소 목록, 재입고) |
-| `.env.example` | 공용 디스코드 웹후크(`DISCORD_WEBHOOK`) 예시. `.env`로 복사해서 사용, `monitor.py`가 시작할 때 읽음 |
-| `monitor/test_config.json`, `monitor/mock/` | 인터넷 없이 테스트하는 모의 공식몰. `mock/before/`, `mock/after/` 폴더에 실제와 같은 구조(`sitemap.xml`, `sitemap_products_2.xml`, `products/{handle}.js`). before → after 로 재입고 3건 + 신상품 2건(그중 1건은 캐릭터 없음) |
-| `frontend/prototype.html` | ✅ 단일 HTML 프로토타입 (알림 탭 / 구매대행 신청 탭 / 내 신청 탭). 데이터는 모두 예시, 저장은 localStorage. 서버와 아직 연결 안 됨. |
-| `tests/test_monitor.py` | 감시 로직 단위 테스트 (unittest) |
-| `docs/db-design.md`, `docs/create.sql` | ✅ DB 설계 (수업 06 순서: 업무 분석 → 개념 → 논리 ERD → 물리 → SQL). 표 10개. `tests/test_db_schema.py`가 SQL 실행·규칙을 확인 |
-| `docs/study-notes.md` | 왕초보용 개념 노트 (비유 + 관련 수업 + ✅ 복습 체크). 면접 대비용 |
-| `requirements.txt` | 패키지 목록. 지금은 표준 라이브러리만 써서 비어 있음 (backend 때 추가) |
-| `backend/` | ❌ 아직 없음 → 다음 단계 (아래 "목표 폴더 구조"의 수업 21 구조로) |
+| `monitor/franchises.json` | 브랜드 12개·캐릭터 61명 (치이카와·나가노·산리오·토키도키·BT21·라인프렌즈·포켓몬·팝마트·젤리캣·스미스키·소니엔젤·산엑스) |
+| `monitor/monitor.py` | 감시 로직 (단독 실행 가능, 표준 라이브러리만). 신상품·재입고·**공지(RSS/Atom)**, **조용한 시간**(`quiet_hours`), **30분 중복 방지**, 꺼 둔 몰(`enabled: false`) 건너뛰기, 지연 로그(`latency_log`) |
+| `monitor/collectors/` | 상점별 수집기: `shopify.py`(사이트맵 + `.js`), `jsonld.py`(사이트맵 + 상품 페이지 schema.org Product). config 의 `type` 으로 고름 |
+| `monitor/config.example.json` | 실제 확인한 Shopify 몰 6곳 + JSON-LD 가상 몰 7곳(`enabled: false, verified: false`) + 공지 피드 |
+| `monitor/test_config.json`, `monitor/mock/` | 모의 몰 3곳(치이카와 JPY, 산리오 USD, 팝마트 JSON-LD) + 모의 공지 피드 |
+| `backend/app/` | ✅ FastAPI (수업 21 구조 + `auth`·`worker`·`telegram_bot`·`pricing`·`address`·`order_flow`·`payments`·`security`·`seed`). SQLAlchemy 2.0, SQLite → PostgreSQL(`DATABASE_URL`) |
+| `backend/app/worker.py` | DB 버전 감시 워커 (`python -m backend.app.worker`). 이벤트·알림을 DB 에 저장, held/failed 재전송 |
+| `backend/app/telegram_bot.py` | 텔레그램 봇 (긴 폴링). `/start`·`/brands`(버튼)·`/list`·`/quiet`·상품 주소 → 찜 |
+| `frontend/prototype.html` | 고객 화면 (핑크). 서버에서 열면 API 연결(로그인·구독·찜·피드·견적·신청·가상 결제), 파일로 열면 예시 데이터 |
+| `frontend/admin.html` | 관리자 화면 `/admin` (신청 목록·상태 변경·송장·검수 사진·알림 지표) |
+| `frontend/terms.html`, `privacy.html` | 약관·개인정보처리방침 초안 (`/legal/terms`, `/legal/privacy`) |
+| `Dockerfile`, `docker-compose.yml` | web·worker·telegram·PostgreSQL |
+| `docs/db-design.md`, `docs/create.sql` | DB 설계 (알림 표 14개 + 구매대행 표). ORM 과 칸이 같은지 테스트가 확인 |
+| `docs/decisions.md`, `docs/launch-checklist.md` | 결정 기록(ADR), 출시 체크리스트 |
+| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제) — 93개 |
 
 ## 기술 스택 (결정)
 - 감시기·백엔드: **Python 3.11+, FastAPI, SQLite(개발) → PostgreSQL(배포)**, ORM은 SQLModel 또는 SQLAlchemy. 사용자가 팀 프로젝트(robo-master)에서 FastAPI + React를 써 봤으므로 같은 스택 유지.
@@ -76,7 +85,7 @@ kokalim/
 │  └─ study-notes.md    ← 왕초보용 개념 노트 + 복습 체크
 ├─ requirements.txt     ← 패키지 목록 (pip install -r)
 ├─ monitor/             ← 재입고 감시기 (현재 단독 실행)
-├─ backend/             ← (예정) FastAPI — 수업 21의 "주방 차리기 순서"를 그대로 따름
+├─ backend/             ← FastAPI — 수업 21의 "주방 차리기 순서"를 그대로 따름 (+ worker·telegram_bot·주문)
 │  └─ app/
 │     ├─ __init__.py    ← app 폴더를 패키지로 인식
 │     ├─ main.py        ← FastAPI 시작점
@@ -85,10 +94,12 @@ kokalim/
 │     ├─ schemas.py     ← 주고받는 데이터 모양 (DTO)
 │     ├─ crud.py        ← 읽기·쓰기·수정·삭제 함수
 │     └─ routes.py      ← 주소(API) 정의 → /docs (Swagger)에서 시험
-├─ frontend/            ← 프로토타입 → (예정) 실제 화면
+├─ frontend/            ← prototype.html(고객) · admin.html(관리자) · 약관
 └─ tests/
 ```
 - 백엔드 실행은 수업 21처럼 `uvicorn backend.app.main:app --reload` → 브라우저에서 `http://127.0.0.1:8000/docs`. 수업은 MariaDB였지만 이 프로젝트는 SQLite(개발) → PostgreSQL(배포).
+- 표 구조를 바꾸면 개발 DB(`kokalim.db`)를 지우고 다시 띄운다(`create_all` 은 새 표만 만듦). 실제 운영 전에는 Alembic 마이그레이션을 도입한다.
+- 프론트를 React 로 옮길지는 `docs/decisions.md` ADR-1 의 조건으로 정한다(지금은 안 옮김).
 
 ## 자주 쓰는 명령
 ```bash
@@ -99,7 +110,7 @@ python -m unittest discover tests -v
 cd monitor
 Remove-Item test_config_state.json -ErrorAction SilentlyContinue   # 이전 기준선 지우기
 Remove-Item mock/now -Recurse -ErrorAction SilentlyContinue        # 폴더가 있으면 Copy-Item이 그 안에 복사하므로 먼저 지움
-Copy-Item mock/before mock/now -Recurse
+Copy-Item mock/before mock/now -Recurse                            # mock/now/chiikawa, mock/now/sanrio 두 상점
 python monitor.py --once --config test_config.json
 Remove-Item mock/now -Recurse
 Copy-Item mock/after mock/now -Recurse
@@ -109,24 +120,44 @@ python monitor.py --once --config test_config.json
 python monitor.py --once      # 한 번만
 python monitor.py             # 계속
 
-# 프로토타입 보기: frontend/prototype.html 을 브라우저로 열기
+# 백엔드 (프로젝트 폴더에서, pip install -r requirements.txt 후)
+uvicorn backend.app.main:app --reload       # http://127.0.0.1:8000 (고객) /admin (관리자) /docs (API)
+python -m backend.app.worker --once         # DB 버전 감시 워커 한 번
+python -m backend.app.telegram_bot          # 텔레그램 봇 (.env 의 TELEGRAM_BOT_TOKEN)
+
+# 배포 (Docker)
+docker compose up -d --build
+
+# 프로토타입만 보기: frontend/prototype.html 을 브라우저로 열기 (예시 데이터)
 ```
 
 ## 도메인 메모
-- **치이카와 마켓(chiikawamarket.jp)은 Shopify 기반.** 2026-12-03 실제 확인 결과:
+- **감시 중인 공식몰 6곳** (2026-12-04 robots.txt·사이트맵·상품 `.js` 직접 확인, 모두 Shopify):
+  | 공식몰 | 브랜드 | 통화 | 상품 사이트맵 |
+  |---|---|---|---|
+  | chiikawamarket.jp | 치이카와 | JPY | 11개 |
+  | nagano-market.jp | 나가노 캐릭터즈(농담곰 등) + 치이카와 | JPY | 3개 |
+  | chiikawamogumogu.shop | 치이카와 | JPY | 1개 |
+  | www.sanrio.com (미국) | 산리오 — 태그에 `Character:Kuromi` 형식으로 캐릭터가 있음 | USD | 4개 |
+  | www.tokidoki.it (미국 운영, `/meta.json` 확인) | 토키도키 + 산리오 콜라보 | USD | 1개 |
+  | store.linefriends.com (미국) | BT21 + 라인프렌즈(미니니 등) | USD | 2개 |
+- **후보였지만 지금 방식으로는 안 되는 곳**: 산리오 일본(shop.sanrio.co.jp), 젤리캣, 스미스키, 소니엔젤, 팝마트, 포켓몬센터, 라운지플라이 — Shopify가 아니라 상점별 수집기가 필요(로드맵 2단계). 스퀴시멜로우는 Shopify지만 상품 사이트맵이 없음.
+- **가격은 통화마다 100배 정수**: 엔 `198000` = ¥1,980, 달러 `5500` = $55.00. `format_price(price, currency)`가 처리. 상점 통화는 config의 `currency`(모르면 Shopify `/meta.json`의 `currency`로 확인).
+- **키워드 찾기 규칙** (`has_keyword`): 일본어·한국어는 포함만 되면, 영어는 **단어 단위**(BT21 `MANG`이 `Mango`에 안 걸리게). 전부 대문자 키워드(`KOYA`, `BROWN`)는 대소문자까지 같아야 함(라인프렌즈 상품명의 색 이름 `Brown`과 구분).
+- **치이카와 마켓(chiikawamarket.jp) 상세** — 2026-12-03 실제 확인 결과:
   - `/products.json` → **429 Too Many Requests**(`retry-after: 60`). 5분 쉬고 `limit=30` 한 번만 요청해도 429. robots.txt상 허용 경로지만 빈도 제한으로 막혀 있음. User-Agent를 브라우저로 위장해서 우회하지 않는다.
   - `/sitemap.xml` → 200. 상품 사이트맵 11개(`sitemap_products_N.xml`, 상품 ID 오름차순, 파일당 최대 1,000개 → 상품 약 1만 개, 11번에 481개). 항목마다 상품 URL(handle = JAN 코드)과 `<image:title>`(상품명)이 있음. `lastmod`는 전부 같은 시각이라 변경 감지에는 못 씀. **새 상품은 마지막 파일에 들어가므로 그 파일만 읽는다**(번호가 바뀐 회차에는 앞 파일도 한 번 더). `/ko/`, `/en/` 등 언어별 사본은 무시.
   - `/products/{handle}.js` → 200. `title`, `tags`(예: `20220423`, `ぬいぐるみ`), variant별 `id`·`available`·`price` 제공. **`price`는 100배 정수**(¥1,430 → `143000`). 상품 하나씩이라 찜한 상품·새 상품에만 쓴다.
   - 사이트맵이 실제 신상품 공개 후 얼마나 빨리 갱신되는지는 아직 모름 → 알림 지연 측정 필요(로드맵).
   - 사이트맵 XML은 `parse_xml()`로만 읽는다(DOCTYPE/ENTITY 선언이 있으면 거부 — XML 폭탄 방지, 표준 라이브러리 유지).
   - robots.txt는 `/cart/`를 크롤러에 막아 둠 — 알림 속 장바구니 링크는 사람이 누르는 용도라 괜찮지만, 프로그램이 그 주소를 요청하지는 않는다.
-- 상품명 앞에 브랜드명 `ちいかわ `(또는 `ちいかわの`)가 거의 항상 붙으므로 캐릭터 판별 시 제외한다 (`BRAND_PREFIXES`). `ちいかわ飯店`·`ちいかわカフェ`·`ちいかわらんど` 같은 **매장·시리즈명**(`SERIES_NAMES`)과 앞머리 `【予約】`·`【完売】` 표시도 제외한다. 캐릭터는 주로 끝의 괄호 `（うさぎ）` 안이나 제목 끝에 온다. 일본 상품명은 전각 공백(U+3000)을 자주 쓰므로 제목·태그는 먼저 `unicodedata.normalize("NFKC", …)`로 정리한다.
+- 상품명 앞에 브랜드명 `ちいかわ `(또는 `ちいかわの`)가 거의 항상 붙으므로 캐릭터 판별 시 제외한다 (`franchises.json`의 `strip_prefixes`). `ちいかわ飯店`·`ちいかわカフェ`·`ちいかわらんど` 같은 **매장·시리즈명**(`strip_words`)과 앞머리 `【予約】`·`【完売】` 표시도 제외한다. 캐릭터는 주로 끝의 괄호 `（うさぎ）` 안이나 제목 끝에 온다. 일본 상품명은 전각 공백(U+3000)을 자주 쓰므로 제목·태그는 먼저 `unicodedata.normalize("NFKC", …)`로 정리한다.
 - 신상품은 한 회차에 20개(`MAX_NEW_PER_RUN`)까지만 `.js`로 확인하고 나머지는 다음 회차에. 확인한 상품은 바로 `known`에 기억해서, 도중에 429로 멈춰도 중복 알림이 없고 찾은 알림은 그대로 보낸다.
 - 사이트맵에서 빠졌다가 다시 올라온 상품은 신상품으로 알린다(재공개도 사용자에게는 새 소식).
 - 개발 환경은 Windows. 출력이 파일·파이프로 가면 cp949가 되므로 `monitor.py`는 시작할 때 stdout을 UTF-8로 바꾼다. 사용자에게 안내하는 명령은 PowerShell 문법으로 쓴다.
-- 캐릭터 코드: chiikawa(ちいかわ) hachiware(ハチワレ) usagi(うさぎ) momonga(モモンガ) kurimanju(くりまんじゅう) rakko(ラッコ) shisa(シーサー) furuhonya(古本屋), 그리고 `all`.
+- 캐릭터 코드는 `브랜드:캐릭터`(예: `chiikawa:usagi`, `sanrio:kuromi`, `bt21:koya`). 전체 목록은 `monitor/franchises.json`. 구독 설정에는 `브랜드:*`(브랜드 전체), `all`(전부)도 쓸 수 있고, 브랜드 없이 `usagi`만 쓰면 예전 설정처럼 어느 브랜드든 그 캐릭터.
 - 장바구니 바로 담기 링크(Shopify cart permalink): `https://{도메인}/cart/{variant_id}:1`
 - 첫 실행은 기준선만 저장하고 알림을 보내지 않는다(알림 폭탄 방지).
 - 치이카와 마켓은 2026-05 약관 개정으로 **Global-e 해외 직배송**을 지원한다(한국 가능 여부는 결제 화면에서 확인 필요). 배대지 이용은 고객 책임, 수량 제한 초과 주문은 결제 후에도 취소될 수 있음 → 구매대행 환불 흐름 필수.
-- 한국 통관: 자가사용 $150(미국 $200) 이하 목록통관 면세. 개인통관고유부호 매년 갱신 + 배송지 우편번호 일치 검증. 전자상거래업자는 관세청 전용 부호 등록 의무(2026-07~). "매입 후 판매"는 구매대행이 아니라 정식 수입.
+- 한국 통관: 자가사용 $150(미국발 $200) 이하 목록통관 면세 — 미국 공식몰(산리오·라인프렌즈·토키도키) 상품은 $200 기준. 개인통관고유부호 매년 갱신 + 배송지 우편번호 일치 검증. 전자상거래업자는 관세청 전용 부호 등록 의무(2026-07~). "매입 후 판매"는 구매대행이 아니라 정식 수입.
 - 자세한 출처는 `docs/research.md`.

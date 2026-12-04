@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>콕알림 관리자</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 관리자 화면 — 고객 화면과 같은 핑크 톤이지만, 정보를 많이 보여 주도록 표·여백을 촘촘하게 */
+:root{--bg:#fff7fa;--card:#fff;--line:#f6cfdd;--ink:#4a2a3b;--mute:#8c6878;--berry:#e0357a;--soft:#ffe6ef;--mint:#dff7ef;--butter:#fff4c9;--r:18px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:15px/1.55 "Noto Sans KR",system-ui,sans-serif;background:var(--bg)}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:38px;border-radius:999px;border:2px solid var(--line);background:#fff;padding:0 14px}
+.pri{background:var(--berry);border-color:var(--berry);color:#fff;font-weight:700}
+:focus-visible{outline:3px solid var(--berry);outline-offset:2px}
+input,select{min-height:38px;border:2px solid var(--line);border-radius:12px;padding:0 10px;background:#fff}
+.wrap{max-width:1280px;margin:auto;padding:0 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;flex-wrap:wrap}
+header h1{font-size:28px}header h1 span{color:var(--berry)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:16px}
+.note{font-size:13px;color:var(--mute)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 14px}
+.stat b{font-family:Jua;font-size:22px;color:var(--berry);font-weight:400;margin-right:4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:16px;align-items:start}
+@media(max-width:980px){.layout{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:700}
+tr[data-id]{cursor:pointer}tr[data-id]:hover,tr.on{background:var(--soft)}
+.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;background:var(--butter)}
+.pill.paid,.pill.purchased,.pill.at_warehouse,.pill.inspected{background:#e6defa}
+.pill.shipped,.pill.customs{background:#d9efff}.pill.delivered{background:var(--mint)}
+.pill.cancelled,.pill.refunded,.pill.refund_pending{background:#eee}
+dl{display:grid;grid-template-columns:100px 1fr;gap:4px 10px;margin:10px 0}
+dt{color:var(--mute);font-size:13px}dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.hist{list-style:none;padding:0;margin:8px 0;font-size:13px}
+.hist li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.photos{display:flex;gap:6px;flex-wrap:wrap}.photos img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:2px solid var(--line)}
+.lnk{border:0;background:none;padding:0;min-height:0;font-weight:700;color:var(--berry);text-decoration:underline}
+.err{color:var(--berry);font-size:13px;min-height:1.2em}
+.login{max-width:420px;margin:60px auto}
+.login form{display:flex;gap:8px;margin-top:10px}
+.login input{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>콕알림 <span>관리자</span></h1>
+    <div><span class="note" id="who"></span> <button id="logout" hidden>나가기</button></div>
+  </header>
+
+  <div class="card login" id="loginBox">
+    <h2>관리자 로그인</h2>
+    <p class="note">개발 서버(DEV_LOGIN=1)에서는 닉네임으로 관리자 로그인할 수 있어요. 배포 때는 ADMIN_EMAILS 에 넣은 카카오·구글 계정만 관리자가 됩니다.</p>
+    <form id="loginForm"><input id="nick" placeholder="관리자 닉네임" value="운영자" aria-label="관리자 닉네임"><button class="pri">들어가기</button></form>
+    <p class="err" id="loginErr" role="alert"></p>
+  </div>
+
+  <main id="app" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="tabs" id="tabs" role="group" aria-label="상태로 거르기"></div>
+    <div class="layout">
+      <div class="card"><table><thead><tr><th>주문 번호</th><th>상품</th><th>방식</th><th>금액</th><th>상태</th><th>신청일</th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+      <aside class="card" id="detail"><p class="note">왼쪽에서 신청을 고르세요.</p></aside>
+    </div>
+  </main>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
+let token = localStorage.getItem("ck_admin_token") || "";
+let LABELS = {}, filter = "", current = null;
+
+async function api(path, opts = {}){
+  const headers = {"Authorization": "Bearer " + token, ...(opts.body && !(opts.body instanceof FormData) ? {"Content-Type": "application/json"} : {})};
+  const r = await fetch(path, {...opts, headers});
+  const data = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))) || r.status);
+  return data;
+}
+
+$("#loginForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch("/api/auth/dev-login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({nickname: $("#nick").value, admin: true})});
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail);
+    token = d.token; localStorage.setItem("ck_admin_token", token); start();
+  } catch (err) { $("#loginErr").textContent = err.message }
+};
+$("#logout").onclick = () => { localStorage.removeItem("ck_admin_token"); location.reload() };
+
+async function start(){
+  try { const me = await api("/api/me"); if (!me.is_admin) throw new Error("관리자가 아니에요");
+    $("#who").textContent = me.nickname + " 님"; LABELS = await api("/api/admin/statuses");
+  } catch (err) { $("#loginBox").hidden = false; $("#app").hidden = true; $("#loginErr").textContent = token ? err.message : ""; return }
+  $("#loginBox").hidden = true; $("#app").hidden = false; $("#logout").hidden = false;
+  $("#tabs").innerHTML = [["", "전체"], ...Object.entries(LABELS)].map(([k, v]) => `<button data-f="${k}" aria-pressed="${k === filter}">${esc(v)}</button>`).join("");
+  load();
+}
+$("#tabs").onclick = e => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f;
+  document.querySelectorAll("#tabs button").forEach(x => x.setAttribute("aria-pressed", x === b)); load() };
+
+async function load(){
+  const [orders, lat] = await Promise.all([api("/api/admin/orders" + (filter ? "?status=" + filter : "")), api("/api/metrics/latency")]);
+  const all = filter ? null : orders;
+  $("#stats").innerHTML = [
+    all && [all.filter(o => o.status === "paid").length, "구매 대기(결제 완료)"],
+    all && [all.filter(o => o.status === "refund_pending").length, "환불 요청"],
+    [lat.sent, "보낸 알림"], [lat.held, "미뤄 둔 알림"],
+    [lat.avg_seconds == null ? "-" : lat.avg_seconds + "초", "평균 알림 지연"],
+  ].filter(Boolean).map(([n, t]) => `<div class="stat"><b>${esc(n)}</b>${esc(t)}</div>`).join("");
+  $("#rows").innerHTML = orders.length ? orders.map(o => `<tr data-id="${o.id}" class="${current === o.id ? "on" : ""}">
+    <td><button class="lnk" aria-label="${esc(o.code)} 열기">${esc(o.code)}</button></td><td>${esc(o.items[0].title)}${o.items.length > 1 ? ` 외 ${o.items.length - 1}` : ""}</td>
+    <td>${o.mode === "buy" ? "구매대행" : "배송대행"}</td><td>${won(o.costs.total_krw)}</td>
+    <td><span class="pill ${o.status}">${esc(o.status_label)}</span></td><td class="note">${new Date(o.created_at).toLocaleDateString("ko-KR")}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="note">해당하는 신청이 없어요.</td></tr>`;
+}
+$("#rows").onclick = e => { const tr = e.target.closest("[data-id]"); if (tr) show(+tr.dataset.id) };
+
+async function show(id){
+  current = id;
+  document.querySelectorAll("#rows tr").forEach(tr => tr.classList.toggle("on", +tr.dataset.id === id));
+  const o = await api("/api/admin/orders/" + id);
+  const c = o.costs;
+  $("#detail").innerHTML = `<h3>${esc(o.code)} <span class="pill ${o.status}">${esc(o.status_label)}</span></h3>
+    <p class="note">${o.mode === "buy" ? "구매대행" : "배송대행"} · ${esc(o.currency)} (환율 ${c.fx_rate}) · 창고: ${esc(o.warehouse || "-")}</p>
+    <h3 style="font-size:17px;margin-top:10px">상품</h3>
+    <ul>${o.items.map(i => `<li>${/^https?:\/\//i.test(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : esc(i.title)} ${esc(i.option)} × ${i.quantity} (${(i.unit_price_minor / 100).toLocaleString()} ${esc(o.currency)})</li>`).join("")}</ul>
+    <dl><dt>결제 금액</dt><dd><b>${won(c.total_krw)}</b> ${o.paid ? "· 결제됨" : "· 미결제"}</dd>
+      <dt>내역</dt><dd class="note">상품 ${won(c.goods_krw)} · 현지배송 ${won(c.local_shipping_krw)} · 수수료 ${won(c.fee_krw)} · 국제배송 ${won(c.intl_shipping_krw)} · 관세 ${won(c.duty_krw)} · 부가세 ${won(c.vat_krw)}</dd>
+      <dt>받는 분</dt><dd>${esc(o.recipient_name)} / ${esc(o.recipient_name_en)}</dd>
+      <dt>전화</dt><dd>${esc(o.phone)}</dd><dt>통관부호</dt><dd>${esc(o.customs_code)}</dd>
+      <dt>주소</dt><dd>${esc(o.address_ko)}<br><span class="note">${esc(o.address_en)}</span></dd>
+      <dt>송장</dt><dd>${esc(o.tracking_no || "-")}</dd></dl>
+    <p class="note">⚠ 개인정보: 배송 처리에 필요한 사람만 보고, 화면을 캡처해 공유하지 마세요.</p>
+    <h3 style="font-size:17px">다음 단계</h3>
+    <div class="acts">${o.next_statuses.map(s => `<button class="${["refunded", "cancelled", "refund_pending"].includes(s) ? "" : "pri"}" data-to="${s}">${esc(LABELS[s])}</button>`).join("") || '<span class="note">끝난 신청이에요.</span>'}</div>
+    <div style="display:grid;gap:6px"><input id="memo" placeholder="메모 (고객에게 보이는 기록)" aria-label="메모">
+      ${o.next_statuses.includes("shipped") ? '<input id="trk" placeholder="국제 송장 번호" aria-label="송장 번호">' : ""}</div>
+    <p class="err" id="detErr" role="alert"></p>
+    <h3 style="font-size:17px">검수 사진</h3>
+    <div class="photos">${o.photos.map(p => `<a href="${p}" target="_blank" rel="noopener"><img src="${p}" alt="검수 사진"></a>`).join("") || '<span class="note">아직 없어요.</span>'}</div>
+    <p><input type="file" id="photo" accept="image/jpeg,image/png,image/webp" aria-label="검수 사진 올리기"></p>
+    <h3 style="font-size:17px">기록</h3>
+    <ul class="hist">${o.history.map(h => `<li>${new Date(h.created_at).toLocaleString("ko-KR")} · ${esc(LABELS[h.to_status])} · ${esc(h.actor)} ${h.memo ? "· " + esc(h.memo) : ""}</li>`).join("")}</ul>`;
+}
+$("#detail").onclick = async e => {
+  const b = e.target.closest("[data-to]"); if (!b) return;
+  if (["refunded", "cancelled"].includes(b.dataset.to) && !confirm(LABELS[b.dataset.to] + " 처리할까요? 되돌릴 수 없어요.")) return;
+  try { await api(`/api/admin/orders/${current}/status`, {method: "POST", body: JSON.stringify({to_status: b.dataset.to, memo: $("#memo").value, tracking_no: $("#trk")?.value || null})});
+    await load(); show(current);
+  } catch (err) { $("#detErr").textContent = err.message }
+};
+$("#detail").onchange = async e => {
+  if (e.target.id !== "photo" || !e.target.files[0]) return;
+  const fd = new FormData(); fd.append("file", e.target.files[0]);
+  try { await api(`/api/admin/orders/${current}/photos`, {method: "POST", body: fd}); show(current) }
+  catch (err) { $("#detErr").textContent = err.message }
+};
+start();
+</script>
+</body>
+</html>

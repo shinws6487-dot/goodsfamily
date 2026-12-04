@@ -1,0 +1,9 @@
+.git
+.env
+.venv
+**/__pycache__
+*.db
+uploads
+monitor/config.json
+monitor/*_state.json
+monitor/mock/now

@@ -1,8 +1,13 @@
 # 콕알림에 필요한 파이썬 패키지 목록 ("도구 배달부" pip 에게 줄 장보기 목록)
 # 설치: pip install -r requirements.txt   (가상환경을 켠 상태에서)
 #
-# 지금 있는 monitor/monitor.py 와 tests/ 는 파이썬 표준 라이브러리만 써서 설치할 것이 없습니다.
-# backend/ (FastAPI) 를 만들 때 아래처럼 한 줄씩 추가합니다. (수업 21 참고)
-#   fastapi
-#   uvicorn
-#   sqlmodel
+# monitor/monitor.py(감시기 단독 실행)는 표준 라이브러리만 써서 이 목록이 없어도 돌아갑니다.
+# 아래는 backend/ (FastAPI 웹 서버·워커·텔레그램 봇) 용입니다. (수업 21)
+fastapi>=0.110          # 웹 API 틀
+uvicorn[standard]>=0.29 # FastAPI 를 실제로 띄우는 서버
+sqlalchemy>=2.0         # ORM: 파이썬 클래스 ↔ DB 표
+pydantic>=2.6           # 주고받는 데이터 모양 검사 (schemas.py)
+python-multipart>=0.0.9 # 검수 사진 업로드(파일 받기)
+cryptography>=42        # 통관부호·전화번호 암호화 (Fernet)
+psycopg[binary]>=3.1    # PostgreSQL 연결 (배포용, DATABASE_URL=postgresql+psycopg://…)
+httpx>=0.27             # 테스트용 (FastAPI TestClient)
