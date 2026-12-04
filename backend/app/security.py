@@ -65,6 +65,22 @@ def check_state(state):
     return value if value and hmac.compare_digest(sig, _sign("state:" + value)) else None
 
 
+def make_link_code(user_id, ttl=10 * 60, now=None):
+    """텔레그램 연결 코드: '사용자번호-만료시각-도장'. 텔레그램 start 값에 쓸 수 있는 글자(숫자·영문·-)만 씀"""
+    expires = int((now or time.time()) + ttl)
+    return f"{user_id}-{expires}-{_sign(f'tg:{user_id}:{expires}')[:20]}"
+
+
+def read_link_code(code, now=None):
+    try:
+        user_id, expires, sig = code.split("-")
+    except (AttributeError, ValueError):
+        return None
+    if not hmac.compare_digest(sig, _sign(f"tg:{user_id}:{expires}")[:20]) or int(expires) < (now or time.time()):
+        return None
+    return int(user_id)
+
+
 def mask_phone(phone):
     """'010-1234-5678' → '010-****-5678'"""
     digits = "".join(c for c in phone if c.isdigit())

@@ -471,6 +471,28 @@ class JsonLdCollector(unittest.TestCase):
         user = {"watch": [f"{POP}/us/products/labubu-macaron-plush?ref=x"]}
         self.assertEqual(monitor.watch_list(user, [POP_BEFORE]), {("팝마트", "labubu-macaron-plush")})
 
+    def test_목차의_물음표_주소도_읽음(self):
+        # 젤리캣(BigCommerce)처럼 /xmlsitemap.php?type=products&page=1 형식 (XML 안에서는 &amp;)
+        index = ('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                 '<sitemap><loc>https://jellycat.com/xmlsitemap.php?type=pages&amp;page=1</loc></sitemap>'
+                 '<sitemap><loc>https://jellycat.com/xmlsitemap.php?type=products&amp;page=1</loc></sitemap>'
+                 '</sitemapindex>')
+        products = ('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                    '<url><loc>https://jellycat.com/bashful-bunny/</loc></url></urlset>')
+        asked = []
+        def read(path):
+            asked.append(path)
+            return index if path == "/xmlsitemap.php" else products
+        store = {"sitemap": "/xmlsitemap.php", "sitemap_match": "type=products", "product_prefix": "/"}
+        self.assertEqual(jsonld.list_handles(store, read, {}), (["bashful-bunny"], None))
+        self.assertEqual(asked, ["/xmlsitemap.php", "/xmlsitemap.php?type=products&page=1"])
+
+    def test_몰이_정한_요청_간격을_지킴(self):
+        with mock.patch.object(monitor, "http_get_text", return_value="ok"), \
+             mock.patch.object(monitor.time, "sleep") as sleep:
+            monitor.read_url({"name": "젤리캣", "url": "https://jellycat.com", "request_gap": 10}, "/x", "c")
+        sleep.assert_called_once_with(10)
+
     def test_모르는_수집기_종류는_오류(self):
         with self.assertRaises(ValueError):
             monitor.get_collector({"name": "x", "type": "ftp"})

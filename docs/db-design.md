@@ -7,7 +7,8 @@
 
 감시기를 혼자 돌릴 때(`monitor/monitor.py`)는 JSON 상태 파일을 쓰고, 백엔드 워커(`python -m backend.app.worker`)는 이 설계대로 만든 DB 를 씁니다.
 이 설계를 파이썬 클래스로 옮긴 것이 `backend/app/models.py`(ORM)이고, `tests/test_backend.py`가 둘의 표·칸이 같은지 확인합니다.
-2단계에서 `announcements`(공식 공지) 표, 조용한 시간 칸(`users.quiet_start/quiet_end`), 알림 상태 `held`(미룸)를 더했습니다. 3단계 구매대행 표는 아래 6절에 있습니다.
+2단계에서 `announcements`(공식 공지) 표, 조용한 시간 칸(`users.quiet_start/quiet_end`), 알림 상태 `held`(미룸)를 더했습니다.
+5단계에서 `push_subscriptions`(웹 푸시, 사용자 1:N 브라우저), `users.channel_prefs/phone_enc/kakao_consent_at`(채널 켜고 끄기·알림톡 번호 암호문·동의 시각), `products.name_ko/summary_ko/category/weight_kg/ai_source`(AI 정리 결과), `notifications.link`, 알림 채널 `webpush`·`kakao`를 더했습니다. 구매대행 진행 알림은 `notifications.order_id`로 남깁니다(이벤트·공지·주문 중 하나를 가리킴). 3단계 구매대행 표는 아래 6절에 있습니다.
 
 ---
 

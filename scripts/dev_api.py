@@ -10,7 +10,9 @@
 """
 import os
 import socket
+import sqlite3
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +43,29 @@ def pick_port(start):
     sys.exit(f"{start}~{start + 19}번 포트가 모두 사용 중이에요. PORT=9000 처럼 다른 번호를 지정해 주세요.")
 
 
+def refresh_dev_db(path=ROOT / "kokalim.db"):
+    """개발용 SQLite 파일(kokalim.db)의 표 구조가 코드(models.py)보다 예전이면 백업해 두고 새로 만들게 함.
+    (create_all 은 '없는 표'만 만들고 '없는 칸'은 못 더함. 실제 운영에서는 Alembic 같은 마이그레이션 도구를 씀)"""
+    if os.environ.get("DATABASE_URL"):
+        return None                                      # 직접 지정한 DB 는 건드리지 않음
+    if not path.exists():
+        return None
+    from backend.app import models  # noqa: F401  (표 정의를 Base 에 등록)
+    from backend.app.database import Base
+    with sqlite3.connect(path) as con:
+        have = {t: {r[1] for r in con.execute(f"PRAGMA table_info({t})")} for t in Base.metadata.tables}
+    con.close()
+    old = [t for t, table in Base.metadata.tables.items() if have[t] and not set(table.columns.keys()) <= have[t]]
+    if not old:
+        return None
+    backup = path.with_name(f"kokalim.db.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+    try:
+        path.rename(backup)
+    except PermissionError:
+        sys.exit("kokalim.db 를 다른 서버가 쓰고 있어요. 먼저 켜 둔 개발 서버를 끄고(Ctrl+C) 다시 실행해 주세요.")
+    return backup
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):                      # Windows(cp949)에서 한글·이모지가 깨지지 않게
         if hasattr(stream, "reconfigure"):
@@ -59,6 +84,7 @@ def main():
         import uvicorn
     except ImportError:
         sys.exit("uvicorn 이 없어요. 먼저 설치해 주세요:  pip install -r requirements.txt")
+    backup = refresh_dev_db()
 
     wanted = int(os.environ.get("PORT", 8000))
     port = pick_port(wanted)
@@ -72,6 +98,8 @@ def main():
     print(f"   API 시험    {base}/docs")
     if port != wanted:
         print(f"   ※ {wanted}번 포트를 다른 프로그램이 쓰고 있어서 {port}번으로 켰어요")
+    if backup:
+        print(f"   ※ 표 구조가 바뀌어서 예전 개발 DB 는 {backup.name} 로 백업하고 새로 만들어요")
     if not has_env:
         print("   ※ .env 가 없어서 개발용 기본값으로 켰어요 (닉네임 로그인, 가상 결제)")
     print("   끄기: Ctrl+C")

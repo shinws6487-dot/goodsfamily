@@ -15,6 +15,9 @@ CREATE TABLE users (
     discord_webhook  VARCHAR(300),                           -- 비밀값: 배포 전에 암호화 저장으로 바꿀 것
     quiet_start      SMALLINT,                               -- 조용한 시간 시작(시). 예: 0
     quiet_end        SMALLINT,                               -- 조용한 시간 끝(시). 예: 7 → 0시~7시 알림은 모았다가 7시에
+    channel_prefs    TEXT         NOT NULL DEFAULT '{}',     -- 채널 켜고 끄기 {"telegram": true, "kakao": false}
+    phone_enc        TEXT,                                   -- 카카오 알림톡 번호 (암호문)
+    kakao_consent_at TIMESTAMP,                              -- 알림톡 수신 동의 시각
     created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP   -- 자동 날짜 도장
 );
 
@@ -61,6 +64,11 @@ CREATE TABLE products (
     tags            VARCHAR(500),                            -- 쉼표로 이은 태그 (예: ぬいぐるみ,数量制限)
     first_seen_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_checked_at TIMESTAMP,
+    name_ko         VARCHAR(200),                            -- AI(또는 규칙)가 정리한 한국어 이름
+    summary_ko      VARCHAR(300),                            -- 한 줄 소개
+    category        VARCHAR(20),                             -- 품목 (plush, keychain, apparel …) → 관세율·무게
+    weight_kg       REAL,                                    -- 예상 무게 (구매대행 견적)
+    ai_source       VARCHAR(10),                             -- ai / rule
     UNIQUE (store_id, handle)                                -- 같은 상점에 같은 상품은 한 줄만
 );
 
@@ -124,12 +132,24 @@ CREATE TABLE notifications (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id   INTEGER     NOT NULL REFERENCES stock_events(id) ON DELETE CASCADE,
     user_id    INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    channel    VARCHAR(10) NOT NULL CHECK (channel IN ('console', 'discord', 'telegram')),
+    channel    VARCHAR(10) NOT NULL CHECK (channel IN ('console', 'discord', 'telegram', 'webpush', 'kakao')),
+    link       VARCHAR(500),                                 -- 웹 푸시를 눌렀을 때 열 주소
+    order_id   INTEGER,                                      -- 구매대행 진행 알림이면 주문 번호 (orders 표는 ORM: backend/app/models.py)
     status     VARCHAR(10) NOT NULL DEFAULT 'pending'
                CHECK (status IN ('pending', 'held', 'sent', 'failed', 'expired')),   -- held = 조용한 시간이라 미룸
     created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     sent_at    TIMESTAMP,                                    -- 보낸 시각 (detected_at 과의 차이 = 알림 지연)
     UNIQUE (event_id, user_id, channel)                      -- 같은 알림을 두 번 보내지 않게
+);
+
+-- 웹 푸시 구독: 브라우저(기기) 하나 = 한 줄. 사용자 1 : N
+CREATE TABLE push_subscriptions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint   VARCHAR(600) NOT NULL UNIQUE,                 -- 브라우저 푸시 서비스의 '사서함 주소'
+    p256dh     VARCHAR(200) NOT NULL,                        -- 메시지 암호화 열쇠 (브라우저가 줌)
+    auth       VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 공식 공지: 공식몰 블로그 RSS/Atom 의 새 글 (예약·추첨 안내). 상품이 아니라서 stock_events 와 따로
@@ -224,7 +244,7 @@ INSERT INTO characters (franchise_code, code, name_ko, name_original, color) VAL
     ('sanx', 'kiiroitori', '키이로이토리', 'キイロイトリ', '#fff3a0'),
     ('sanx', 'sumikko', '스밋코구라시', 'すみっコぐらし', '#e8f2e0');
 
--- enabled = 0 인 몰은 JSON-LD 수집기용 가상 설정 (실제 사이트 확인 전)
+-- enabled = 0 인 몰: 자동 확인이 막혀 있거나(사이트맵 없음·403) 판매하지 않는 브랜드 사이트 (2026-12-04 확인, config 의 note)
 INSERT INTO stores (name, base_url, currency, platform, enabled) VALUES
     ('치이카와 마켓', 'https://chiikawamarket.jp', 'JPY', 'shopify', 1),
     ('나가노 마켓', 'https://nagano-market.jp', 'JPY', 'shopify', 1),
@@ -235,7 +255,7 @@ INSERT INTO stores (name, base_url, currency, platform, enabled) VALUES
     ('산리오 일본', 'https://shop.sanrio.co.jp', 'JPY', 'jsonld', 0),
     ('포켓몬센터 온라인', 'https://www.pokemoncenter-online.com', 'JPY', 'jsonld', 0),
     ('팝마트 미국', 'https://www.popmart.com', 'USD', 'jsonld', 0),
-    ('젤리캣 미국', 'https://www.jellycat.com', 'USD', 'jsonld', 0),
+    ('젤리캣 (영국)', 'https://jellycat.com', 'GBP', 'jsonld', 1),
     ('스미스키', 'https://www.smiski.com', 'USD', 'jsonld', 0),
     ('소니엔젤', 'https://www.sonnyangel.com', 'JPY', 'jsonld', 0),
     ('산엑스 넷숍', 'https://www.san-x.co.jp', 'JPY', 'jsonld', 0);
@@ -252,7 +272,7 @@ INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'linefriends'
 INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sanrio' FROM stores WHERE base_url = 'https://shop.sanrio.co.jp';
 INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'pokemon' FROM stores WHERE base_url = 'https://www.pokemoncenter-online.com';
 INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'popmart' FROM stores WHERE base_url = 'https://www.popmart.com';
-INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'jellycat' FROM stores WHERE base_url = 'https://www.jellycat.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'jellycat' FROM stores WHERE base_url = 'https://jellycat.com';
 INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'smiski' FROM stores WHERE base_url = 'https://www.smiski.com';
 INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sonnyangel' FROM stores WHERE base_url = 'https://www.sonnyangel.com';
 INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sanx' FROM stores WHERE base_url = 'https://www.san-x.co.jp';

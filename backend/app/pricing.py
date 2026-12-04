@@ -47,8 +47,15 @@ def intl_shipping(country, weight_kg):
     return int(max_price + extra_kg * TABLE["extra_per_kg_krw"][country])
 
 
-def quote(items, currency, weight_kg=1.0, mode="buy", rates=None):
-    """items: [{"price": 19.8(현지 통화), "quantity": 2}, ...]  →  비용 내역 dict (원 단위 정수)"""
+def duty_rate(category=None):
+    """품목별 관세율 (가정값, data/pricing.json). 의류 13%, 그 밖 8%"""
+    table = TABLE["duty_rate_by_category"]
+    return table.get(category or "default", table["default"])
+
+
+def quote(items, currency, weight_kg=1.0, mode="buy", rates=None, category=None):
+    """items: [{"price": 19.8(현지 통화), "quantity": 2}, ...]  →  비용 내역 dict (원 단위 정수)
+    category: AI·규칙이 판별한 품목 (관세율이 달라짐)"""
     if currency not in TABLE["fx_krw"]:
         raise ValueError(f"지원하지 않는 통화: {currency}")
     if mode not in ("buy", "ship"):
@@ -69,7 +76,8 @@ def quote(items, currency, weight_kg=1.0, mode="buy", rates=None):
     goods_usd = (goods + local_ship) / rates["USD"]
     over = goods_usd > limit_usd
     taxable = goods + local_ship + intl
-    duty = taxable * TABLE["duty_rate"] if over else 0
+    rate_duty = duty_rate(category)
+    duty = taxable * rate_duty if over else 0
     vat = (taxable + duty) * TABLE["vat_rate"] if over else 0
 
     lines = {"goods_krw": goods, "local_shipping_krw": local_ship, "fee_krw": fee, "intl_shipping_krw": intl,
@@ -81,4 +89,4 @@ def quote(items, currency, weight_kg=1.0, mode="buy", rates=None):
         pay_keys = ["goods_krw", "local_shipping_krw"] + pay_keys
     return {**lines, "total_krw": sum(lines[k] for k in pay_keys), "fx_rate": rate, "currency": currency,
             "country": country, "mode": mode, "goods_usd": round(goods_usd, 2), "duty_free_limit_usd": limit_usd,
-            "over_duty_free": over}
+            "over_duty_free": over, "duty_rate": rate_duty, "category": category}

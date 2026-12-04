@@ -52,7 +52,21 @@ class Settings:
     monitor_contact: str = env("MONITOR_CONTACT")
     # 알림
     telegram_token: str = env("TELEGRAM_BOT_TOKEN")
+    telegram_bot_username: str = env("TELEGRAM_BOT_USERNAME")   # 예: kokalim_bot (웹에서 '텔레그램 연결' 링크용)
     discord_webhook: str = env("DISCORD_WEBHOOK")
+    # 웹 푸시 (VAPID 열쇠). 없으면 개발 모드에서 vapid_private.pem 을 자동으로 만듦
+    vapid_private_key_file: str = env("VAPID_PRIVATE_KEY_FILE")
+    vapid_subject: str = env("VAPID_SUBJECT", "mailto:admin@kokalim.example")   # 푸시 서비스에 알리는 운영자 연락처
+    # 카카오 알림톡: mock(가상, 콘솔에 출력) / solapi (비즈메시지 대행사 — 사업자·채널·템플릿 승인 필요)
+    kakao_provider: str = env("KAKAO_PROVIDER", "mock")
+    solapi_api_key: str = env("SOLAPI_API_KEY")
+    solapi_api_secret: str = env("SOLAPI_API_SECRET")
+    kakao_pf_id: str = env("KAKAO_PF_ID")                     # 카카오톡 채널 ID
+    kakao_template_id: str = env("KAKAO_TEMPLATE_ID")         # 승인받은 알림톡 템플릿
+    kakao_sender: str = env("KAKAO_SENDER")                   # 발신 번호 (문자 대체 발송용)
+    # AI (Claude API). 열쇠는 ANTHROPIC_API_KEY 또는 'ant auth login'. AI_ENABLED=1 이면 사용, 0 이면 규칙만
+    ai_enabled: bool = env("AI_ENABLED", "1" if env("ANTHROPIC_API_KEY") else "0") == "1"
+    ai_model: str = env("AI_MODEL", "claude-opus-5-5")
     # 구매대행
     juso_api_key: str = env("JUSO_ENG_API_KEY")               # 행정안전부 도로명주소 영문 API 승인키
     live_exchange: bool = env("LIVE_EXCHANGE", "0") == "1"    # 1 이면 실시간 환율 API 사용

@@ -53,5 +53,21 @@ npm run dev:api                                # 개발 서버 켜기 (끄기: C
 - 텔레그램 봇: `.env` 에 `TELEGRAM_BOT_TOKEN` 을 넣고 `python -m backend.app.telegram_bot`
 - 배포: `docker compose up -d --build` (PostgreSQL 포함) — [`docs/launch-checklist.md`](docs/launch-checklist.md)
 
+### 알림 받는 곳 (화면의 '알림 받는 곳' 카드)
+| 채널 | 필요한 것 |
+|---|---|
+| 텔레그램 | `.env` 에 `TELEGRAM_BOT_TOKEN`·`TELEGRAM_BOT_USERNAME` → 봇 실행 → 화면에서 '연결하기' |
+| 디스코드 | 화면에 디스코드 채널 웹후크 주소 붙여넣기 |
+| 웹 푸시 | 없음 (개발 모드는 열쇠 자동 생성). 크롬·엣지에서 '이 브라우저에서 받기' → 알림 허용 |
+| 카카오 알림톡 | 기본은 **가상 발송**(콘솔에 출력). 실제 발송은 사업자·카카오톡 채널·템플릿 심사 후 `KAKAO_PROVIDER=solapi` |
+
+### AI 상품 도우미 (Claude API)
+열쇠가 없어도 규칙 기반으로 동작합니다. AI 로 쓰려면:
+```powershell
+ant auth login          # Claude Console 브라우저 로그인 (또는 .env 에 ANTHROPIC_API_KEY=)
+```
+그리고 `.env` 에 `AI_ENABLED=1`. 상품마다 Claude API 를 부르므로 사용량만큼 요금이 나옵니다(워커는 한 회차 10개까지, 사람마다 10분 30회까지).
+- 기능: 새 상품의 한국어 이름·한 줄 소개, 캐릭터 보충, 구매대행 '✨ AI로 채우기', '말로 구독하기', '💬 굿즈 도우미'
+
 ## Claude Code로 이어서 작업하기
 `START_HERE.md`를 보세요.

@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, routes, routes_admin, routes_orders
+from . import auth, routes, routes_admin, routes_ai, routes_orders
 from .database import Base, SessionLocal, engine
 from .seed import seed
 from .settings import ROOT, settings
@@ -39,6 +39,7 @@ app.include_router(routes.router)
 app.include_router(auth.router)
 app.include_router(routes_orders.router)
 app.include_router(routes_admin.router)
+app.include_router(routes_ai.router)
 
 settings.upload_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
@@ -47,6 +48,13 @@ app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads"
 @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)   # HEAD: 서버가 살아 있는지 보는 도구용
 def home():
     return FileResponse(FRONTEND / "prototype.html")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    """웹 푸시를 받는 서비스 워커. 사이트 전체(/)를 맡으려면 맨 위 주소에서 내려줘야 함"""
+    return FileResponse(FRONTEND / "sw.js", media_type="application/javascript",
+                        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
 
 
 @app.get("/admin", include_in_schema=False)

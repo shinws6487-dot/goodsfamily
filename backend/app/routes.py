@@ -3,12 +3,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import crud
+from . import crud, notifier, webpush
 from .auth import current_user, user_out
 from .database import get_db
 from .models import Announcement, User, Watch
-from .schemas import (AnnouncementOut, EventOut, FranchiseOut, StoreOut, SubscriptionIn, UserOut, UserUpdate,
-                      WatchIn, WatchOut)
+from .schemas import (AnnouncementOut, ChannelPrefsIn, EventOut, FranchiseOut, KakaoIn, PushSubIn, StoreOut,
+                      SubscriptionIn, UserOut, UserUpdate, WatchIn, WatchOut)
+from .security import make_link_code
+from .settings import settings
 
 router = APIRouter(prefix="/api", tags=["입고 알림"])
 
@@ -112,3 +114,67 @@ def announcements(limit: int = 20, db: Session = Depends(get_db)):
 @router.get("/metrics/latency", summary="알림 지연 (감지 → 발송, 초)")
 def latency(db: Session = Depends(get_db)):
     return crud.latency_stats(db)
+
+
+# ──────────────── 알림 받는 곳 (텔레그램 · 디스코드 · 웹 푸시 · 카카오 알림톡)
+def channels_out(user):
+    return {"channels": notifier.channel_status(user), "telegram_bot": settings.telegram_bot_username or None,
+            "kakao_mock": settings.kakao_provider == "mock"}
+
+
+@router.get("/me/channels", summary="내 알림 채널 상태 (연결됐는지·켜 뒀는지·서버 준비)")
+def my_channels(user: User = Depends(current_user)):
+    return channels_out(user)
+
+
+@router.patch("/me/channels", summary="채널 켜고 끄기")
+def set_channels(body: ChannelPrefsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    crud.set_channel_prefs(db, user, body.model_dump())
+    return channels_out(user)
+
+
+@router.post("/me/telegram/link", summary="텔레그램 연결 코드 (10분 동안 유효)")
+def telegram_link(user: User = Depends(current_user)):
+    code = make_link_code(user.id)
+    bot = settings.telegram_bot_username
+    return {"code": code, "url": f"https://t.me/{bot}?start={code}" if bot else None,
+            "how": f"텔레그램 봇에게 /start {code} 를 보내 주세요"}
+
+
+@router.post("/me/kakao", summary="카카오 알림톡 번호 등록 (수신 동의 필수, 번호는 암호화 저장)")
+def set_kakao(body: KakaoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    try:
+        crud.set_kakao(db, user, body.phone, body.consent)
+    except crud.Invalid as e:
+        raise HTTPException(400, str(e))
+    return channels_out(user)
+
+
+@router.delete("/me/kakao", summary="카카오 알림톡 끊기 (번호 삭제)")
+def clear_kakao(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    crud.clear_kakao(db, user)
+    return channels_out(user)
+
+
+@router.get("/push/key", summary="웹 푸시 공개 열쇠 (브라우저 등록용)")
+def push_key():
+    return {"public_key": webpush.public_key()}
+
+
+@router.post("/me/push", summary="이 브라우저로 웹 푸시 받기")
+def add_push(body: PushSubIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    crud.add_push(db, user, body.endpoint, body.keys.p256dh, body.keys.auth)
+    return channels_out(user)
+
+
+@router.post("/me/push/remove", summary="이 브라우저의 웹 푸시 끊기")
+def remove_push(body: PushSubIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    crud.remove_push(db, user, body.endpoint)
+    return channels_out(user)
+
+
+@router.post("/me/notify-test", summary="켜 둔 채널로 테스트 알림 보내기")
+def notify_test(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    text = "🎀 [테스트] 콕알림 알림이 잘 도착했어요!\n최애 굿즈가 들어오면 이렇게 알려 드릴게요."
+    results = {c: notifier.send(c, user, text, link="/", db=db) for c in notifier.channels_for(user)}
+    return {"results": [{"channel": c, "label": notifier.LABELS[c], "ok": ok} for c, ok in results.items()]}
