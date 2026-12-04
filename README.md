@@ -41,10 +41,13 @@ python monitor.py --once                      # 실제 공식몰 한 번 확인 
 
 ## 백엔드 실행 (FastAPI, 수업 21)
 ```powershell
-pip install -r requirements.txt
-Copy-Item .env.example .env                    # 예시 그대로 두면 개발용 (SQLite, 가상 결제, DEV_LOGIN=1 닉네임 로그인)
-uvicorn backend.app.main:app --reload          # 처음 켤 때 표와 기본 데이터를 만듦
+pip install -r requirements.txt                # 처음 한 번
+npm run dev:api                                # 개발 서버 켜기 (끄기: Ctrl+C)
 ```
+- `npm run dev:api` 한 줄이면 됩니다. `.env`가 없어도 개발용 기본값(SQLite, 가상 결제, 닉네임 로그인)으로 켜지고, 8000번 포트를 다른 프로그램이 쓰고 있으면 빈 포트(8001 …)를 찾아 화면에 주소를 알려 줍니다. 코드를 고치면 서버가 알아서 다시 켜집니다.
+- npm 은 '실행 버튼' 역할만 합니다(`package.json` → `scripts/dev_api.py`). Node 패키지는 설치하지 않으니 `npm install`은 필요 없습니다. npm 없이 `python scripts/dev_api.py`로 켜도 같습니다.
+- 테스트: `npm test` (= `python -m unittest discover tests`)
+- 비밀값이나 디스코드·텔레그램 설정이 필요하면 `Copy-Item .env.example .env` 후 값을 채웁니다. `.env`에 적힌 값이 개발용 기본값보다 우선합니다.
 - `http://127.0.0.1:8000` 고객 화면(로그인 → 구독·찜·구매대행 신청·가상 결제), `/admin` 관리자 화면, `/docs` API 시험
 - 감시 워커(다른 창에서): `python -m backend.app.worker --once` — `.env` 의 `MONITOR_CONTACT`가 있어야 실제 공식몰에 접속
 - 텔레그램 봇: `.env` 에 `TELEGRAM_BOT_TOKEN` 을 넣고 `python -m backend.app.telegram_bot`

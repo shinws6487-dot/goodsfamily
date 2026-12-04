@@ -44,7 +44,7 @@ settings.upload_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
 
 
-@app.get("/", include_in_schema=False)
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)   # HEAD: 서버가 살아 있는지 보는 도구용
 def home():
     return FileResponse(FRONTEND / "prototype.html")
 

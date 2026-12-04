@@ -121,7 +121,8 @@ python monitor.py --once      # 한 번만
 python monitor.py             # 계속
 
 # 백엔드 (프로젝트 폴더에서, pip install -r requirements.txt 후)
-uvicorn backend.app.main:app --reload       # http://127.0.0.1:8000 (고객) /admin (관리자) /docs (API)
+npm run dev:api                             # 개발 서버 (scripts/dev_api.py: .env 없으면 개발용 기본값, 포트가 차 있으면 다음 빈 포트)
+uvicorn backend.app.main:app --reload       # 직접 켜기 (이때는 .env 에 DEV_LOGIN=1 필요) → /, /admin, /docs
 python -m backend.app.worker --once         # DB 버전 감시 워커 한 번
 python -m backend.app.telegram_bot          # 텔레그램 봇 (.env 의 TELEGRAM_BOT_TOKEN)
 
