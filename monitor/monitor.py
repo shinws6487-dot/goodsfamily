@@ -614,6 +614,18 @@ def parse_feed(text):
     return items
 
 
+def safe_link(link, feed_url):
+    """공지 글의 링크를 믿어도 되는지: http(s) 주소이고, 피드와 같은 사이트일 때만 그대로 씁니다.
+    (피드에 'javascript:…' 같은 주소가 섞여 오면 알림·화면의 링크가 스크립트가 될 수 있으므로)"""
+    u = urllib.parse.urlparse(link or "")
+    if u.scheme not in ("http", "https") or not u.netloc:
+        return ""
+    feed = urllib.parse.urlparse(feed_url)
+    if feed.scheme in ("http", "https") and feed.netloc.removeprefix("www.") != u.netloc.removeprefix("www."):
+        return ""
+    return link
+
+
 def check_feeds(feeds, contact, state, events):
     """공식 공지 피드에서 새 글을 찾아 '공지' 이벤트를 events 에 넣습니다. 첫 실행은 기준선만 저장."""
     for feed in feeds:
@@ -635,7 +647,7 @@ def check_feeds(feeds, contact, state, events):
             events.append({
                 "kind": "공지", "store": feed["name"], "handle": item["id"], "title": item["title"],
                 "price": "", "characters": detect_characters({"title": item["title"]}, feed.get("franchises")),
-                "franchises": feed.get("franchises", []), "product_url": item["link"], "cart_url": None,
+                "franchises": feed.get("franchises", []), "product_url": safe_link(item["link"], feed["url"]), "cart_url": None,
                 "limited": False, "available": True, "detected_at": now_iso(),
             })
         st["seen"] = (ids + [x for x in st["seen"] if x not in ids])[:FEED_SEEN_MAX]

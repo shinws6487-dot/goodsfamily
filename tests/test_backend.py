@@ -3,6 +3,7 @@
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 import warnings
 from datetime import datetime, timezone
@@ -400,12 +401,16 @@ class Orders(unittest.TestCase):
 class SocialLogin(unittest.TestCase):
     def test_카카오_로그인_콜백(self):
         from backend.app import auth
-        state = security.sign_state("xyz")
+        nonce = "a1b2c3d4e5f60718"
+        state = security.sign_state(f"{int(time.time())}-{nonce}")
+        client.cookies.set("ck_oauth", nonce, path="/api/auth")
         with mock.patch.object(auth, "fetch_profile", return_value=("k-1", "a@example.com", "카카오친구")), \
              mock.patch.object(auth.settings, "admin_emails", ["a@example.com"]):
             r = client.get(f"/api/auth/kakao/callback?code=c&state={state}", follow_redirects=False)
         self.assertEqual(r.status_code, 307)
-        token = r.headers["location"].split("#token=")[1]
+        client.cookies.clear()
+        self.assertTrue(r.headers["location"].endswith(f"&nonce={nonce}"))      # 화면이 확인할 값
+        token = r.headers["location"].split("#token=")[1].split("&")[0]
         me = client.get("/api/me", headers={"Authorization": f"Bearer {token}"}).json()
         self.assertEqual((me["nickname"], me["provider"], me["is_admin"]), ("카카오친구", "kakao", True))
 
@@ -420,8 +425,22 @@ class SocialLogin(unittest.TestCase):
         r = client.get("/api/auth/kakao/callback?code=c&state=forged.0000", follow_redirects=False)
         self.assertEqual(r.status_code, 400)
 
+    def test_다른_브라우저에서_시작한_로그인은_거절(self):
+        nonce = "a1b2c3d4e5f60718"
+        state = security.sign_state(f"{int(time.time())}-{nonce}")            # 쿠키 없음 = 다른 브라우저
+        r = client.get(f"/api/auth/kakao/callback?code=c&state={state}", follow_redirects=False)
+        self.assertEqual(r.status_code, 400)
+        old = security.sign_state(f"{int(time.time()) - 3600}-{nonce}")        # 1시간 전에 시작한 로그인
+        client.cookies.set("ck_oauth", nonce, path="/api/auth")
+        r = client.get(f"/api/auth/kakao/callback?code=c&state={old}", follow_redirects=False)
+        client.cookies.clear()
+        self.assertEqual(r.status_code, 400)
+
+    def test_화면에서_시작하지_않은_로그인은_거절(self):
+        self.assertEqual(client.get("/api/auth/kakao/login", follow_redirects=False).status_code, 400)
+
     def test_설정_없으면_로그인_버튼은_안내(self):
-        self.assertEqual(client.get("/api/auth/google/login", follow_redirects=False).status_code, 503)
+        self.assertEqual(client.get("/api/auth/google/login?nonce=a1b2c3d4e5f60718", follow_redirects=False).status_code, 503)
 
 
 @unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")

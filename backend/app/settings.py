@@ -29,12 +29,15 @@ def env(name, default=""):
     return os.environ.get(name, default)
 
 
+DEV_SECRET = "dev-only-secret-change-me"   # 개발 PC 전용. 배포 모드에서는 쓰면 서버가 켜지지 않음
+
+
 @dataclass
 class Settings:
     # DB: 개발은 SQLite 파일, 배포는 PostgreSQL (예: postgresql+psycopg://kokalim:비번@db:5432/kokalim)
     database_url: str = env("DATABASE_URL", f"sqlite:///{(ROOT / 'kokalim.db').as_posix()}")
     # 로그인 토큰 서명·개인정보 암호화에 쓰는 비밀 열쇠. 배포 때는 반드시 .env 에 긴 무작위 값으로!
-    secret_key: str = env("SECRET_KEY", "dev-only-secret-change-me")
+    secret_key: str = env("SECRET_KEY")
     data_key: str = env("DATA_KEY", "")                       # 개인정보 암호화 열쇠 (없으면 SECRET_KEY 에서 만듦)
     # 개발용 닉네임 로그인 (누구나 관리자로 들어올 수 있으므로 기본은 꺼짐. 개발 PC 의 .env 에서만 DEV_LOGIN=1)
     dev_login: bool = env("DEV_LOGIN", "0") == "1"
@@ -57,6 +60,17 @@ class Settings:
     toss_secret_key: str = env("TOSS_SECRET_KEY")
     toss_client_key: str = env("TOSS_CLIENT_KEY")
     upload_dir: Path = ROOT / env("UPLOAD_DIR", "uploads")    # 검수 사진 저장 폴더
+
+    def __post_init__(self):
+        """비밀 열쇠가 없으면: 개발 모드(DEV_LOGIN=1)에서만 개발용 열쇠를 쓰고, 그 밖에는 서버를 켜지 않습니다.
+        (모두가 아는 기본 열쇠로 배포하면 누구나 로그인 토큰을 위조할 수 있으므로 '안전하게 멈춤')"""
+        if not self.secret_key or self.secret_key == DEV_SECRET:
+            if not self.dev_login:
+                raise RuntimeError(".env 에 SECRET_KEY 를 넣어 주세요 (배포 모드에서는 필수). "
+                                   'python -c "import secrets; print(secrets.token_urlsafe(48))"')
+            self.secret_key = DEV_SECRET
+        if not self.data_key and not self.dev_login:
+            raise RuntimeError(".env 에 DATA_KEY(개인정보 암호화 열쇠)를 넣어 주세요 (배포 모드에서는 필수)")
 
 
 settings = Settings()

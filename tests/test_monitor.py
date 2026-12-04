@@ -512,6 +512,13 @@ class Feeds(unittest.TestCase):
         monitor.check_feeds(after, "", state, events)              # 같은 글은 다시 알리지 않음
         self.assertEqual(events, [])
 
+    def test_공지_링크는_같은_사이트의_http_주소만(self):
+        feed = "https://chiikawamarket.jp/blogs/info.atom"
+        self.assertEqual(monitor.safe_link("https://chiikawamarket.jp/blogs/info/1", feed),
+                         "https://chiikawamarket.jp/blogs/info/1")
+        self.assertEqual(monitor.safe_link("javascript:alert(1)", feed), "")
+        self.assertEqual(monitor.safe_link("https://evil.example/x", feed), "")
+
     def test_공지는_그_브랜드_팬에게만(self):
         ev = dict(event("공지", franchises=["chiikawa"]), characters=[])
         self.assertTrue(monitor.wants_event({"characters": ["chiikawa:usagi"]}, ev, STORES))

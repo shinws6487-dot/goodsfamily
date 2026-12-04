@@ -8,12 +8,14 @@
   비유: 놀이공원 입구에서 신분증(카카오) 확인 → 우리 놀이공원 손목밴드(토큰)를 채워 줌
 - 개발용 닉네임 로그인: .env 의 DEV_LOGIN=1 일 때만 (배포 때 끄기)
 """
+import hmac
 import json
-import secrets
+import re
+import time
 import urllib.parse
 import urllib.request
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -89,14 +91,27 @@ def dev_login(body: DevLoginIn, db: Session = Depends(get_db)):
 
 
 # ──────────────── 소셜 로그인
+NONCE_RE = re.compile(r"[A-Za-z0-9]{16,64}")
+OAUTH_COOKIE = "ck_oauth"
+STATE_TTL = 10 * 60          # 로그인 화면에서 10분 안에 돌아와야 함
+
+
 @router.get("/{provider}/login", summary="카카오·구글 로그인 화면으로 이동")
-def social_login(provider: str):
+def social_login(provider: str, nonce: str = ""):
+    """nonce: 화면이 만들어 sessionStorage 에 넣어 둔 무작위 값. 로그인 뒤 그대로 돌려줘서,
+    화면은 '내가 시작한 로그인'일 때만 토큰을 받아들입니다. (남이 만든 로그인 링크로 남의 계정에 들어가게 되는 것 방지)"""
     if provider not in PROVIDERS:
         raise HTTPException(404, "지원하지 않는 로그인이에요")
+    if not NONCE_RE.fullmatch(nonce):
+        raise HTTPException(400, "로그인은 콕알림 화면의 버튼으로 시작해 주세요")
     cid, _ = client(provider)
+    # state = 만든 시각 + nonce 에 도장. 같은 nonce 를 이 브라우저의 쿠키에도 넣어 두고 돌아왔을 때 맞춰 봄
     query = {"client_id": cid, "redirect_uri": redirect_uri(provider), "response_type": "code",
-             "scope": PROVIDERS[provider]["scope"], "state": sign_state(secrets.token_hex(8))}
-    return RedirectResponse(f"{PROVIDERS[provider]['authorize']}?{urllib.parse.urlencode(query)}")
+             "scope": PROVIDERS[provider]["scope"], "state": sign_state(f"{int(time.time())}-{nonce}")}
+    resp = RedirectResponse(f"{PROVIDERS[provider]['authorize']}?{urllib.parse.urlencode(query)}")
+    resp.set_cookie(OAUTH_COOKIE, nonce, max_age=STATE_TTL, httponly=True, samesite="lax",
+                    secure=settings.base_url.startswith("https"), path="/api/auth")
+    return resp
 
 
 def _post_form(url, data):
@@ -130,11 +145,18 @@ def fetch_profile(provider, code):
 
 
 @router.get("/{provider}/callback", summary="카카오·구글이 로그인 후 돌려보내는 주소")
-def social_callback(provider: str, code: str = "", state: str = "", db: Session = Depends(get_db)):
+def social_callback(provider: str, code: str = "", state: str = "", ck_oauth: str = Cookie(default=""),
+                    db: Session = Depends(get_db)):
     if provider not in PROVIDERS:
         raise HTTPException(404, "지원하지 않는 로그인이에요")
-    if not check_state(state):
+    checked = check_state(state)
+    if not checked:
         raise HTTPException(400, "로그인 요청이 올바르지 않아요 (state 확인 실패)")
+    started, _, nonce = checked.partition("-")
+    if not started.isdigit() or time.time() - int(started) > STATE_TTL:
+        raise HTTPException(400, "로그인 시간이 지났어요. 다시 시도해 주세요")
+    if not ck_oauth or not hmac.compare_digest(ck_oauth, nonce):     # 이 브라우저가 시작한 로그인인지
+        raise HTTPException(400, "이 브라우저에서 시작한 로그인이 아니에요")
     try:
         pid, email, nickname = fetch_profile(provider, code)
     except HTTPException:
@@ -149,5 +171,7 @@ def social_callback(provider: str, code: str = "", state: str = "", db: Session 
     if email and email in settings.admin_emails:
         user.is_admin = True
     db.commit()
-    # 토큰은 주소의 # 뒤에 넣음 → 서버 로그·Referer 에 남지 않음
-    return RedirectResponse(f"/#token={make_token(user.id)}")
+    # 토큰은 주소의 # 뒤에 넣음 → 서버 로그·Referer 에 남지 않음. nonce 는 화면이 확인
+    resp = RedirectResponse(f"/#token={make_token(user.id)}&nonce={nonce}")
+    resp.delete_cookie(OAUTH_COOKIE, path="/api/auth")
+    return resp
