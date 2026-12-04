@@ -154,7 +154,7 @@ def read_url(store, path, contact):
         raise RuntimeError('config.json 의 "contact" 에 연락처를 적어 주세요. '
                            "공식몰에 보내는 User-Agent 에 들어갑니다.")
     text = http_get_text(base.rstrip("/") + path, {"User-Agent": user_agent(contact)}, store["name"])
-    time.sleep(REQUEST_GAP)                    # 다음 요청까지 잠깐 쉬기
+    time.sleep(max(REQUEST_GAP, store.get("request_gap", 0)))   # 다음 요청까지 쉬기 (몰이 정한 Crawl-delay 가 더 길면 그만큼)
     return text
 
 
@@ -349,9 +349,10 @@ def check_new_products(store, contact, st, events):
 
     known = set(st["known"]) & set(handles)    # 사이트맵에서 빠진 상품은 기억에서도 지움
     new = [h for h in handles if h not in known]
-    if len(new) > MAX_NEW_PER_RUN:
-        log(f"{store['name']}: 신상품 {len(new)}개 중 {MAX_NEW_PER_RUN}개만 이번에 확인 (나머지는 다음 회차)")
-    for handle in new[:MAX_NEW_PER_RUN]:
+    limit = store.get("max_new_per_run", MAX_NEW_PER_RUN)        # 요청 간격이 긴 몰은 한 번에 조금씩
+    if len(new) > limit:
+        log(f"{store['name']}: 신상품 {len(new)}개 중 {limit}개만 이번에 확인 (나머지는 다음 회차)")
+    for handle in new[:limit]:
         product = read_product(store, handle, contact)
         known.add(handle)
         st["known"] = sorted(known)            # 확인한 상품은 바로 기억 (중간에 멈춰도 중복 알림 없음)
@@ -398,8 +399,10 @@ def format_message(ev):
         f"🔔 [{ev['kind']}] {names or '기타'}",
         f"🛍 {ev['store']}",
         f"{ev['title']}  {ev['price']}".rstrip(),
-        f"상품 페이지: {ev['product_url']}",
     ]
+    if ev.get("name_ko"):                          # 백엔드 AI 가 정리한 한국어 이름
+        lines.append(f"({ev['name_ko']})")
+    lines.append(f"상품 페이지: {ev['product_url']}")
     if ev.get("cart_url"):
         lines.append(f"장바구니 바로 담기: {ev['cart_url']}")
     if ev["limited"]:

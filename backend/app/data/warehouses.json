@@ -1,6 +1,23 @@
 [
-  {"code": "JP-TOKYO", "name": "도쿄 파트너 창고 (가상)", "country": "JP",
-   "address": "東京都江東区新木場 1-2-3 KOKALIM 気付", "note": "검수 사진 3장 무료, 합포장 14일 보관"},
-  {"code": "US-OREGON", "name": "오리건 파트너 창고 (가상)", "country": "US",
-   "address": "1234 SW Example Ave, Portland, OR 97201, KOKALIM c/o", "note": "오리건주는 판매세 없음, 30일 보관"}
+  {
+    "code": "JP-TOKYO",
+    "name": "도쿄 파트너 창고 (가상)",
+    "country": "JP",
+    "address": "東京都江東区新木場 1-2-3 KOKALIM 気付",
+    "note": "검수 사진 3장 무료, 합포장 14일 보관"
+  },
+  {
+    "code": "US-OREGON",
+    "name": "오리건 파트너 창고 (가상)",
+    "country": "US",
+    "address": "1234 SW Example Ave, Portland, OR 97201, KOKALIM c/o",
+    "note": "오리건주는 판매세 없음, 30일 보관"
+  },
+  {
+    "code": "GB-LONDON",
+    "name": "런던 파트너 창고 (가상)",
+    "country": "GB",
+    "address": "10 Example Road, London E1 6AN, KOKALIM c/o",
+    "note": "젤리캣 등 영국 몰용, 21일 보관"
+  }
 ]

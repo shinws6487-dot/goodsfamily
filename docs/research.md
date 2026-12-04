@@ -34,8 +34,20 @@
 | www.pokemoncenter.com | 포켓몬 | ❌ Shopify 아님 |
 | www.loungefly.com | 라운지플라이 | ❌ 사이트맵 404 |
 
-## Shopify 가 아닌 몰 — JSON-LD 수집기 후보 (2026-12-04, 가상 설정)
-실제로 요청해 보지 않았습니다. `config.example.json`에 `enabled: false, verified: false`로만 넣어 두었고, 켜기 전에 아래를 확인합니다.
+## Shopify 가 아닌 몰 — 실제 확인 결과 (2026-12-04)
+몰마다 robots.txt·sitemap.xml 을 요청해 확인했습니다(요청 사이 2초, 젤리캣은 robots.txt 의 Crawl-delay 10초).
+
+| 몰 | 결과 | 처리 |
+|---|---|---|
+| jellycat.com | ✅ `Sitemap: /xmlsitemap.php` → `?type=products` 상품 2,016개, 상품 페이지에 schema.org Product JSON-LD(sku·GBP 가격·availability) | **연결** (GBP, 요청 간격 10초, 한 회차 신상품 5개) |
+| www.smiski.com | WordPress 브랜드 사이트(판매 없음), `/feed/` RSS 있음 | **발매 소식 피드**로 연결 |
+| www.sonnyangel.com | WordPress 브랜드 사이트(판매 없음), `/feed/` RSS 있음 (예: Cat Christmas Series 11/13 발매) | **발매 소식 피드**로 연결 |
+| shop.sanrio.co.jp | robots.txt·sitemap.xml 주소가 일반 웹페이지(HTML)를 돌려줌 | 바로가기만 |
+| www.pokemoncenter-online.com | robots.txt 는 허용, sitemap.xml 은 **403** | 바로가기만 (우회하지 않음) |
+| www.popmart.com | robots.txt 에 사이트맵이 있지만 자동 프로그램에는 웹페이지(HTML)를 돌려줌 | 바로가기만 |
+| www.san-x.co.jp | robots.txt·sitemap.xml 모두 404 | 바로가기만 |
+
+아래는 처음에 설정한 추정값(참고용)입니다.
 robots.txt(상품 경로·사이트맵 허용 여부) → 사이트맵에 상품 주소가 있는지 → 상품 페이지에 schema.org `Product` JSON-LD 가 있는지 → 이용 약관의 자동 수집 조항.
 
 | 공식몰 | 브랜드 | 설정한 상품 주소 앞부분 (추정) |

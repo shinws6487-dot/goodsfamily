@@ -3,35 +3,27 @@
   "contact": "",
   "latency_log": "latency.csv",
   "stores": [
-    { "name": "치이카와 마켓",        "url": "https://chiikawamarket.jp",    "currency": "JPY", "franchises": ["chiikawa"] },
-    { "name": "나가노 마켓",          "url": "https://nagano-market.jp",     "currency": "JPY", "franchises": ["nagano", "chiikawa"] },
-    { "name": "치이카와 모구모구 혼포", "url": "https://chiikawamogumogu.shop", "currency": "JPY", "franchises": ["chiikawa"] },
-    { "name": "산리오 미국",          "url": "https://www.sanrio.com",       "currency": "USD", "franchises": ["sanrio"] },
-    { "name": "토키도키",             "url": "https://www.tokidoki.it",      "currency": "USD", "franchises": ["tokidoki", "sanrio"] },
-    { "name": "라인프렌즈 미국",       "url": "https://store.linefriends.com", "currency": "USD", "franchises": ["bt21", "linefriends"] },
-
-    { "name": "산리오 일본",          "url": "https://shop.sanrio.co.jp",          "currency": "JPY", "franchises": ["sanrio"],
-      "type": "jsonld", "product_prefix": "/item/",        "enabled": false, "verified": false },
-    { "name": "포켓몬센터 온라인",     "url": "https://www.pokemoncenter-online.com", "currency": "JPY", "franchises": ["pokemon"],
-      "type": "jsonld", "product_prefix": "/",             "enabled": false, "verified": false },
-    { "name": "팝마트 미국",          "url": "https://www.popmart.com",            "currency": "USD", "franchises": ["popmart"],
-      "type": "jsonld", "product_prefix": "/us/products/", "enabled": false, "verified": false },
-    { "name": "젤리캣 미국",          "url": "https://www.jellycat.com",           "currency": "USD", "franchises": ["jellycat"],
-      "type": "jsonld", "product_prefix": "/",             "enabled": false, "verified": false },
-    { "name": "스미스키",             "url": "https://www.smiski.com",             "currency": "USD", "franchises": ["smiski"],
-      "type": "jsonld", "product_prefix": "/products/",    "enabled": false, "verified": false },
-    { "name": "소니엔젤",             "url": "https://www.sonnyangel.com",         "currency": "JPY", "franchises": ["sonnyangel"],
-      "type": "jsonld", "product_prefix": "/products/",    "enabled": false, "verified": false },
-    { "name": "산엑스 넷숍",          "url": "https://www.san-x.co.jp",            "currency": "JPY", "franchises": ["sanx"],
-      "type": "jsonld", "product_prefix": "/products/",    "enabled": false, "verified": false }
+    {"name": "치이카와 마켓", "url": "https://chiikawamarket.jp", "currency": "JPY", "franchises": ["chiikawa"]},
+    {"name": "나가노 마켓", "url": "https://nagano-market.jp", "currency": "JPY", "franchises": ["nagano", "chiikawa"]},
+    {"name": "치이카와 모구모구 혼포", "url": "https://chiikawamogumogu.shop", "currency": "JPY", "franchises": ["chiikawa"]},
+    {"name": "산리오 미국", "url": "https://www.sanrio.com", "currency": "USD", "franchises": ["sanrio"]},
+    {"name": "토키도키", "url": "https://www.tokidoki.it", "currency": "USD", "franchises": ["tokidoki", "sanrio"]},
+    {"name": "라인프렌즈 미국", "url": "https://store.linefriends.com", "currency": "USD", "franchises": ["bt21", "linefriends"]},
+    {"name": "산리오 일본", "url": "https://shop.sanrio.co.jp", "currency": "JPY", "franchises": ["sanrio"], "type": "jsonld", "product_prefix": "/item/", "enabled": false, "verified": "2026-12-04", "note": "robots.txt·사이트맵이 없어 자동 확인 불가 (2026-12-04 확인). 사이트 바로가기만"},
+    {"name": "포켓몬센터 온라인", "url": "https://www.pokemoncenter-online.com", "currency": "JPY", "franchises": ["pokemon"], "type": "jsonld", "product_prefix": "/", "enabled": false, "verified": "2026-12-04", "note": "사이트맵이 403(접근 거부)이라 자동 확인 불가 (2026-12-04 확인). 사이트 바로가기만"},
+    {"name": "팝마트 미국", "url": "https://www.popmart.com", "currency": "USD", "franchises": ["popmart"], "type": "jsonld", "product_prefix": "/us/products/", "enabled": false, "verified": "2026-12-04", "note": "사이트맵이 자동 프로그램에 웹페이지를 돌려줘서 확인 불가 (2026-12-04 확인). 사이트 바로가기만"},
+    {"name": "젤리캣 (영국)", "url": "https://jellycat.com", "currency": "GBP", "franchises": ["jellycat"], "type": "jsonld", "sitemap": "/xmlsitemap.php", "sitemap_match": "type=products", "product_prefix": "/", "request_gap": 10, "max_new_per_run": 5, "verified": "2026-12-04", "note": "robots.txt Crawl-delay 10초를 지킴. 상품 사이트맵 + 상품 페이지 JSON-LD (2026-12-04 확인)"},
+    {"name": "스미스키", "url": "https://www.smiski.com", "currency": "USD", "franchises": ["smiski"], "type": "jsonld", "product_prefix": "/products/", "enabled": false, "verified": "2026-12-04", "note": "판매하지 않는 브랜드 사이트 → 발매 소식 피드(/feed/)로 연결 (2026-12-04 확인)", "kind": "brand"},
+    {"name": "소니엔젤", "url": "https://www.sonnyangel.com", "currency": "JPY", "franchises": ["sonnyangel"], "type": "jsonld", "product_prefix": "/products/", "enabled": false, "verified": "2026-12-04", "note": "판매하지 않는 브랜드 사이트 → 발매 소식 피드(/feed/)로 연결 (2026-12-04 확인)", "kind": "brand"},
+    {"name": "산엑스 넷숍", "url": "https://www.san-x.co.jp", "currency": "JPY", "franchises": ["sanx"], "type": "jsonld", "product_prefix": "/products/", "enabled": false, "verified": "2026-12-04", "note": "robots.txt·사이트맵이 없음(404) (2026-12-04 확인). 사이트 바로가기만"}
   ],
   "feeds": [
-    { "name": "치이카와 마켓 공지", "url": "https://chiikawamarket.jp/blogs/info.atom", "franchises": ["chiikawa"] }
+    {"name": "치이카와 마켓 공지", "url": "https://chiikawamarket.jp/blogs/info.atom", "franchises": ["chiikawa"]},
+    {"name": "스미스키 발매 소식", "url": "https://www.smiski.com/feed/", "franchises": ["smiski"]},
+    {"name": "소니엔젤 발매 소식", "url": "https://www.sonnyangel.com/feed/", "franchises": ["sonnyangel"]}
   ],
   "subscribers": [
-    { "name": "친구", "characters": ["chiikawa:usagi", "sanrio:kuromi", "bt21:*"],
-      "watch": ["https://chiikawamarket.jp/products/4589468448358"], "discord_webhook": "", "quiet_hours": [0, 7] },
-    { "name": "나",   "characters": ["chiikawa:hachiware", "nagano:kuma"],
-      "watch": ["https://chiikawamarket.jp/products/4589468448334"], "discord_webhook": "" }
+    {"name": "친구", "characters": ["chiikawa:usagi", "sanrio:kuromi", "bt21:*"], "watch": ["https://chiikawamarket.jp/products/4589468448358"], "discord_webhook": "", "quiet_hours": [0, 7]},
+    {"name": "나", "characters": ["chiikawa:hachiware", "nagano:kuma"], "watch": ["https://chiikawamarket.jp/products/4589468448334"], "discord_webhook": ""}
   ]
 }

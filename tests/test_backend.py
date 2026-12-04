@@ -15,12 +15,14 @@ _UPLOADS = tempfile.mkdtemp(prefix="kokalim-test-")
 # backend 를 불러오기 '전에' 설정해야 함 (설정은 불러올 때 한 번 읽힘)
 os.environ.update({"DATABASE_URL": "sqlite://", "UPLOAD_DIR": _UPLOADS, "DEV_LOGIN": "1", "PG_PROVIDER": "mock",
                    "SECRET_KEY": "test-secret", "DISCORD_WEBHOOK": "", "TELEGRAM_BOT_TOKEN": "",
-                   "JUSO_ENG_API_KEY": "", "LIVE_EXCHANGE": "0", "MONITOR_CONTACT": ""})
+                   "JUSO_ENG_API_KEY": "", "LIVE_EXCHANGE": "0", "MONITOR_CONTACT": "", "AI_ENABLED": "0",
+                   "KAKAO_PROVIDER": "mock", "TELEGRAM_BOT_USERNAME": "kokalim_test_bot",
+                   "VAPID_PRIVATE_KEY_FILE": os.path.join(_UPLOADS, "vapid.pem")})
 
 try:
     from fastapi.testclient import TestClient
 
-    from backend.app import address, crud, order_flow, pricing, security, telegram_bot, worker
+    from backend.app import address, ai, crud, notifier, order_flow, pricing, security, telegram_bot, webpush, worker
     from backend.app.database import Base, SessionLocal
     from backend.app.main import app
     from backend.app.models import Notification, Order, StockEvent, Store, StoreFranchise
@@ -143,7 +145,7 @@ class Worker(unittest.TestCase):
         self.db.commit()
         self.db.close()
 
-    def sender(self, channel, user, text):
+    def sender(self, channel, user, text, link=None):
         self.sent.append((user.nickname, channel, text))
         return True
 
@@ -449,6 +451,250 @@ class Pages(unittest.TestCase):
         self.assertIn("콕알림", client.get("/").text)
         self.assertIn("관리자", client.get("/admin").text)
         self.assertEqual(client.get("/docs").status_code, 200)
+
+
+@unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
+class StoresConnected(unittest.TestCase):
+    """준비 중이던 몰: 확인 결과대로 연결(젤리캣), 발매 소식 피드(스미스키·소니엔젤), 바로가기만(나머지)"""
+
+    def test_몰_상태와_바로가기_주소(self):
+        stores = {s["name"]: s for s in client.get("/api/stores").json()}
+        jelly = stores["젤리캣 (영국)"]
+        self.assertTrue(jelly["enabled"])
+        self.assertEqual((jelly["currency"], jelly["site_url"]), ("GBP", "https://jellycat.com"))
+        self.assertEqual(stores["스미스키"]["kind"], "brand")
+        self.assertIn("403", stores["포켓몬센터 온라인"]["note"])
+        self.assertTrue(all(s["site_url"].startswith("https://") for s in stores.values()))
+
+    def test_파운드_견적과_품목별_관세(self):
+        q = pricing.quote([{"price": 150}], "GBP", 1, "buy", {"JPY": 9.3, "USD": 1450, "GBP": 1850}, "apparel")
+        self.assertEqual((q["country"], q["duty_rate"]), ("GB", 0.13))
+        self.assertTrue(q["over_duty_free"])                                   # £150 ≈ $191 > $150
+        self.assertEqual(q["duty_krw"], round((150 * 1850 + 27000) * 0.13))
+
+
+@unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
+class Channels(unittest.TestCase):
+    """알림 받는 곳: 텔레그램 · 디스코드 · 웹 푸시 · 카카오 알림톡"""
+
+    def status(self, h):
+        return {c["channel"]: c for c in client.get("/api/me/channels", headers=h).json()["channels"]}
+
+    def test_처음에는_모두_연결_전(self):
+        st = self.status(login("채널새내기"))
+        self.assertEqual(set(st), {"telegram", "discord", "webpush", "kakao"})
+        self.assertFalse(any(c["connected"] for c in st.values()))
+        self.assertFalse(st["telegram"]["server_ready"])                       # 봇 토큰이 없음
+
+    def test_카카오_알림톡은_동의가_있어야(self):
+        h = login("알림톡")
+        self.assertEqual(client.post("/api/me/kakao", json={"phone": "010-1234-5678", "consent": False},
+                                     headers=h).status_code, 400)
+        client.post("/api/me/kakao", json={"phone": "010-1234-5678", "consent": True}, headers=h)
+        self.assertTrue(self.status(h)["kakao"]["connected"])
+        with SessionLocal() as db:                                            # 번호는 암호문으로
+            from backend.app.models import User
+            row = db.query(User).filter_by(nickname="알림톡").one()
+            self.assertNotIn("1234", row.phone_enc)
+        with mock.patch.object(worker.monitor, "log") as log:                 # 가상 발송 = 콘솔에 기록
+            r = client.post("/api/me/notify-test", headers=h).json()
+        self.assertEqual(r["results"], [{"channel": "kakao", "label": "카카오 알림톡", "ok": True}])
+        self.assertIn("010-****-5678", log.call_args.args[0])                 # 로그에도 가린 번호만
+        client.patch("/api/me/channels", json={"kakao": False}, headers=h)    # 꺼 두면 안 보냄
+        r = client.post("/api/me/notify-test", headers=h).json()
+        self.assertEqual([x["channel"] for x in r["results"]], ["console"])
+
+    def test_웹_푸시_구독과_사라진_구독_정리(self):
+        h = login("푸시")
+        self.assertEqual(len(client.get("/api/push/key").json()["public_key"]), 87)   # P-256 공개 열쇠 65바이트
+        for bad_url in ("http://fcm.googleapis.com/fcm/send/x",          # https 아님
+                        "https://127.0.0.1/admin",                       # 내부 주소 (SSRF)
+                        "https://fcm.googleapis.com.evil.example/x",     # 이름만 비슷한 주소
+                        "https://fcm.googleapis.com:8443/x"):            # 다른 포트
+            bad = {"endpoint": bad_url, "keys": {"p256dh": "k", "auth": "a"}}
+            self.assertEqual(client.post("/api/me/push", json=bad, headers=h).status_code, 422, bad_url)
+        sub = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "k", "auth": "a"}}
+        client.post("/api/me/push", json=sub, headers=h)
+        self.assertTrue(self.status(h)["webpush"]["connected"])
+        with mock.patch.object(webpush, "send", side_effect=webpush.PushGone()):
+            client.post("/api/me/notify-test", headers=h)
+        self.assertFalse(self.status(h)["webpush"]["connected"])              # 사라진 브라우저는 지움
+
+    def test_텔레그램_웹_계정_연결(self):
+        h = login("텔레연결")
+        r = client.post("/api/me/telegram/link", headers=h).json()
+        self.assertTrue(r["url"].startswith("https://t.me/kokalim_test_bot?start="))
+        with SessionLocal() as db:
+            chat, text, _ = telegram_bot.handle_update(db, {"message": {"chat": {"id": 777}, "from": {},
+                                                                        "text": f"/start {r['code']}"}})
+            self.assertIn("텔레연결 님 계정과 연결", text)
+            _, bad, _ = telegram_bot.handle_update(db, {"message": {"chat": {"id": 778}, "from": {},
+                                                                    "text": "/start 1-1-forged"}})
+            self.assertIn("틀렸거나", bad)
+        with mock.patch.object(notifier.settings, "telegram_token", "t"):
+            self.assertTrue(self.status(h)["telegram"]["connected"])
+
+
+@unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
+class AIFeatures(unittest.TestCase):
+    """AI 상품 도우미 — 실제 Claude API 는 부르지 않고 _call 을 바꿔치기. AI 가 없으면 규칙 기반"""
+
+    def test_규칙_기반_상품_이해(self):
+        info = ai.understand_product("ちいかわ ぬいぐるみS（うさぎ）", franchise_codes=["chiikawa"])
+        self.assertEqual((info["source"], info["category"], info["characters"]), ("rule", "plush", ["chiikawa:usagi"]))
+        self.assertEqual(ai.rule_category("BT21 KOYA Keyring"), "keychain")
+
+    def test_AI_결과는_허용된_캐릭터만(self):
+        fake = {"name_ko": "쿠로미 홀리데이 인형", "summary_ko": "겨울 한정 쿠로미 인형", "category": "plush",
+                "weight_kg": 0.5, "characters": ["sanrio:kuromi", "chiikawa:usagi"]}
+        with mock.patch.object(ai.settings, "ai_enabled", True), mock.patch.object(ai, "_call", return_value=fake):
+            info = ai.understand_product("Holiday Plush", franchise_codes=["sanrio"])
+        self.assertEqual(info["source"], "ai")
+        self.assertEqual(info["characters"], ["sanrio:kuromi"])                 # 다른 브랜드 캐릭터는 버림
+        self.assertEqual(info["name_ko"], "쿠로미 홀리데이 인형")
+
+    def test_AI_오류면_규칙으로(self):
+        with mock.patch.object(ai.settings, "ai_enabled", True), \
+             mock.patch.object(ai, "_call", side_effect=ai.AIUnavailable("x")):
+            self.assertEqual(ai.understand_product("Kuromi Plush", franchise_codes=["sanrio"])["source"], "rule")
+
+    def test_말로_구독하기(self):
+        h = login("말로구독")
+        r = client.post("/api/ai/subscribe-intent", json={"text": "쿠로미랑 라부부 알려줘, 치이카와는 전부"},
+                        headers=h).json()
+        self.assertEqual(r["source"], "rule")
+        self.assertIn("sanrio:kuromi", r["keys"])
+        self.assertIn("popmart:labubu", r["keys"])
+        self.assertIn("쿠로미(산리오)", r["labels"])
+
+    def test_상품_주소로_신청서_채우기(self):
+        h = login("링크분석")
+        with SessionLocal() as db:                                            # 감시기가 이미 본 상품이라고 가정
+            from backend.app.models import Store, Variant
+            store = db.query(Store).filter_by(name="산리오 미국").one()
+            p = crud.get_or_create_product(db, store, "cinnamoroll-tee")
+            p.title = "Cinnamoroll Cloud T-Shirt"
+            db.add(Variant(product_id=p.id, shop_variant_id="501", title="M", price_minor=3200, available=True))
+            db.commit()
+        r = client.post("/api/ai/analyze-link", json={"url": "https://www.sanrio.com/products/cinnamoroll-tee"},
+                        headers=h).json()
+        self.assertEqual((r["currency"], r["price"], r["category"], r["duty_rate"]), ("USD", 32.0, "apparel", 0.13))
+        self.assertEqual(r["characters"], ["sanrio:cinnamoroll"])
+        self.assertEqual(r["options"][0]["title"], "M")
+        unknown = client.post("/api/ai/analyze-link", json={"url": "https://www.sanrio.com/products/none"}, headers=h)
+        self.assertEqual(unknown.status_code, 409)                             # 정보가 없고 공식몰 접속 연락처도 없음
+        other = client.post("/api/ai/analyze-link", json={"url": "https://example.com/products/x"}, headers=h)
+        self.assertEqual(other.status_code, 400)
+
+    def test_도우미_규칙_답변과_개인정보_제외(self):
+        h = login("도우미")
+        client.post("/api/orders", json=ORDER, headers=h)
+        r = client.post("/api/ai/chat", json={"message": "관세는 어떻게 돼?"}, headers=h).json()
+        self.assertEqual(r["source"], "rule")
+        self.assertIn("$200", r["answer"])
+        with SessionLocal() as db:
+            from backend.app.models import User
+            from backend.app.routes_ai import chat_context
+            ctx = chat_context(db, db.query(User).filter_by(nickname="도우미").one())
+        self.assertIn("Kuromi Plush", ctx)
+        for secret in ("010-1234-5678", "P123456789012", "홍길동", "한강대로"):
+            self.assertNotIn(secret, ctx)                                      # 주소·전화·통관부호는 AI 에 보내지 않음
+
+    def test_키워드로_못_찾은_캐릭터는_AI_로_보충(self):
+        with SessionLocal() as db:
+            from backend.app.models import Store
+            store = db.query(Store).filter_by(name="산리오 미국").one()
+            ev = {"kind": "신상품", "handle": "mystery-box", "title": "Holiday Mystery Box", "characters": [],
+                  "franchises": ["sanrio"], "variant_id": "9", "available": True, "price_minor": 2500, "tags": []}
+            fake = {"name_ko": "홀리데이 미스터리 박스", "summary_ko": "", "category": "blindbox", "weight_kg": 0.3,
+                    "characters": ["sanrio:kuromi"], "source": "ai"}
+            with mock.patch.object(ai, "understand_product", return_value=fake):
+                worker.save_event(db, store, ev, {"left": 1})
+            self.assertEqual(ev["characters"], ["sanrio:kuromi"])                 # → 쿠로미 구독자에게 알림이 감
+            self.assertEqual(ev["name_ko"], "홀리데이 미스터리 박스")
+            self.assertIn("(홀리데이 미스터리 박스)", worker.monitor.format_message(dict(
+                ev, store="산리오 미국", price="$25.00", product_url="u", cart_url=None, limited=False)))
+
+    def test_너무_자주_부르면_잠깐_막음(self):
+        h = login("많이부름")
+        with mock.patch.object(ai, "LIMIT", 2):
+            codes = [client.post("/api/ai/subscribe-intent", json={"text": "쿠로미"}, headers=h).status_code
+                     for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
+
+
+@unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
+class QuickFixes(unittest.TestCase):
+    """바로 고친 것: 설정에서 빠진 몰 정리, 공지 목록, 신청 진행 알림"""
+
+    def test_설정에서_빠진_몰은_정리(self):
+        from backend.app.models import Store
+        from backend.app.seed import seed
+        with SessionLocal() as db:
+            db.add(Store(name="젤리캣 미국", base_url="https://www.jellycat.com", currency="USD"))   # 예전 주소의 줄
+            used = Store(name="사라진 몰", base_url="https://old-shop.example", currency="USD")
+            db.add(used)
+            db.flush()
+            crud.get_or_create_product(db, used, "old-item")                # 상품 기록이 있는 몰
+            db.commit()
+            seed(db)
+            names = [s.name for s in crud.list_stores(db)]
+            self.assertNotIn("젤리캣 미국", names)
+            self.assertIsNone(db.query(Store).filter_by(base_url="https://www.jellycat.com").first())   # 기록 없음 → 삭제
+            kept = db.query(Store).filter_by(base_url="https://old-shop.example").one()                  # 기록 있음 → 숨김
+            self.assertEqual((kept.enabled, kept.opts.get("retired")), (False, True))
+            self.assertNotIn("사라진 몰", names)
+            self.assertIn("사라진 몰", [s.name for s in crud.list_stores(db, include_retired=True)])
+        real = [s for s in client.get("/api/stores").json() if s["base_url"].startswith("http")]
+        self.assertEqual(len(real), 13)                                        # 설정의 13곳만 (테스트용 file: 상점 제외)
+
+    def test_신청_진행_알림(self):
+        h, admin = login("진행알림"), login("관리자3", admin=True)
+        order = client.post("/api/orders", json=ORDER, headers=h).json()
+        pay = client.post(f"/api/orders/{order['id']}/payments", headers=h).json()
+        sent = []
+        with mock.patch.object(notifier, "send", side_effect=lambda ch, u, text, link=None, db=None:
+                               sent.append((u.nickname, ch, text, link)) or True):
+            client.post(f"/api/orders/{order['id']}/payments/confirm",
+                        json={"payment_key": pay["mock_payment_key"], "amount": pay["amount"]}, headers=h)
+            client.post(f"/api/admin/orders/{order['id']}/status", json={"to_status": "purchased",
+                        "memo": "공식몰 주문 완료!"}, headers=admin)
+            client.post(f"/api/orders/{order['id']}/refund-request", headers=h)           # 고객이 직접 한 일
+        texts = [t for n, _, t, _ in sent if n == "진행알림"]
+        self.assertEqual(len(texts), 2)                                        # 결제 완료 + 현지 구매 (환불 요청은 X)
+        self.assertIn(f"[신청 진행] {order['code']} · 결제 완료", texts[0])
+        self.assertIn("메모: 공식몰 주문 완료!", texts[1])
+        self.assertEqual(sent[0][3], "/#orders")
+        for secret in ("010-1234-5678", "P123456789012", "홍길동", "한강대로"):
+            self.assertNotIn(secret, "".join(texts))                           # 알림에 개인정보 없음
+
+    def test_조용한_시간이면_진행_알림도_미룸(self):
+        h, admin = login("밤손님"), login("관리자4", admin=True)
+        client.patch("/api/me", json={"quiet_start": 0, "quiet_end": 23}, headers=h)
+        order = client.post("/api/orders", json=ORDER, headers=h).json()
+        with mock.patch.object(notifier, "send") as send:
+            client.post(f"/api/orders/{order['id']}/cancel", headers=h)        # 고객 취소 → 알림 없음
+            send.assert_not_called()
+        o2 = client.post("/api/orders", json=ORDER, headers=h).json()
+        pay = client.post(f"/api/orders/{o2['id']}/payments", headers=h).json()
+        with mock.patch.object(notifier, "send") as send, \
+             mock.patch.object(crud.monitor, "in_quiet_hours", return_value=True):
+            client.post(f"/api/orders/{o2['id']}/payments/confirm",
+                        json={"payment_key": pay["mock_payment_key"], "amount": pay["amount"]}, headers=h)
+            send.assert_not_called()
+        with SessionLocal() as db:
+            from backend.app.models import Notification
+            held = db.query(Notification).filter_by(order_id=o2["id"], status="held").count()
+        self.assertEqual(held, 1)                                              # 워커가 아침에 보냄
+
+    def test_공지_목록(self):
+        with SessionLocal() as db:
+            from backend.app.models import Announcement
+            db.add(Announcement(feed_name="소니엔젤 발매 소식", guid="sa-cat-xmas", franchise_code="sonnyangel",
+                                title="Cat Christmas Series 11/13 발매", url="https://www.sonnyangel.com/x"))
+            db.commit()
+        titles = [a["title"] for a in client.get("/api/announcements").json()]
+        self.assertIn("Cat Christmas Series 11/13 발매", titles)
 
 
 if __name__ == "__main__":

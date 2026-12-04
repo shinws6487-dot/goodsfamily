@@ -12,8 +12,11 @@ config 의 상점 예)
   {"type": "jsonld", "sitemap": "/sitemap.xml", "product_prefix": "/us/products/", "sitemap_match": "product"}
   - sitemap: 사이트맵 위치 (목차이면 주소에 sitemap_match 가 들어간 사이트맵만 읽음)
   - product_prefix: 상품 주소의 앞부분. handle = 그 뒷부분 첫 조각
+  - sitemap_match: 목차 안의 사이트맵 주소(경로+물음표 뒤)에 이 글자가 있으면 읽음. 예) 젤리캣 'type=products'
+  - request_gap: robots.txt 의 Crawl-delay 처럼 몰이 원하는 요청 간격(초). 예) 젤리캣 10
 장바구니 바로 담기 주소는 사이트마다 달라서 만들지 않습니다(상품 페이지 링크만).
 """
+import html
 import json
 import re
 import urllib.parse
@@ -34,9 +37,10 @@ def list_handles(store, read, st):
     handles = []                                        # 목차: 상품 사이트맵만 골라서 읽음
     match = store.get("sitemap_match", "product")
     for loc in root.iterfind("sm:sitemap/sm:loc", SITEMAP_NS):
-        url = urllib.parse.urlparse(loc.text.strip())
-        if match in url.path:
-            handles += product_handles(read(url.path), prefix)
+        url = urllib.parse.urlparse(html.unescape(loc.text.strip()))   # &amp; → &
+        path = url.path + (f"?{url.query}" if url.query else "")      # 젤리캣: /xmlsitemap.php?type=products&page=1
+        if match in path:
+            handles += product_handles(read(path), prefix)
     return handles, None
 
 

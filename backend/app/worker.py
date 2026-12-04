@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from . import crud, notifier
+from . import ai, crud, notifier
 from .database import SessionLocal
 from .mon import monitor
 from .models import (Announcement, Character, MonitorState, Notification, ProductCharacter, StockEvent, User,
@@ -26,6 +26,7 @@ from .models import (Announcement, Character, MonitorState, Notification, Produc
 from .settings import ROOT, settings
 
 FAILED_RETRY = timedelta(hours=1)
+AI_PER_RUN = 10                     # 한 회차에 AI 로 정리할 새 상품 수 (비용·시간 보호, 나머지는 규칙 기반)
 HELD_MAX = timedelta(hours=10)
 
 
@@ -46,13 +47,25 @@ def aware(dt):
 
 
 # ──────────────── 이벤트 저장
-def save_event(db, store, ev):
-    """감시기 이벤트 dict → products·variants·product_characters·stock_events"""
+def save_event(db, store, ev, ai_budget=None):
+    """감시기 이벤트 dict → products·variants·product_characters·stock_events
+    처음 보는 상품은 한국어 이름·소개·품목·무게를 정리(AI 또는 규칙)하고,
+    키워드로 캐릭터를 못 찾았으면 AI 가 찾은 캐릭터로 보충해 ev 에도 반영합니다(→ 그 캐릭터 구독자에게 알림)."""
     product = crud.get_or_create_product(db, store, ev["handle"])
     product.title = ev["title"].split(" / ")[0][:200]
     product.tags = ",".join(ev.get("tags", []))[:500]
     product.published_at = ev.get("published_at")
     product.last_checked_at = datetime.now(timezone.utc)
+    if product.ai_source is None:
+        budget = ai_budget if ai_budget is not None else {"left": 0}
+        use_ai = budget["left"] > 0                              # 예산을 다 쓰면 이번 상품은 규칙 기반
+        budget["left"] -= use_ai
+        found = ai.enrich_product(product, store.franchise_codes, ev.get("tags", []), use_ai)
+        if not ev["characters"] and found:
+            ev["characters"] = found
+            ev["franchises"] = sorted({c.split(":")[0] for c in found})
+    if product.name_ko and product.name_ko != product.title:
+        ev["name_ko"] = product.name_ko
     have = {(c.franchise_code, c.character_code) for c in product.character_links}
     for key in ev["characters"]:
         f, c = key.split(":")
@@ -84,6 +97,7 @@ def save_announcement(db, ev):
 
 # ──────────────── 알림
 def deliver(db, ev, users, store_configs, now, event_id=None, announcement_id=None, sender=notifier.send):
+    """sender(channel, user, text, link) — 테스트에서는 가짜로 바꿔 끼움"""
     """받을 사람마다 채널별 Notification 을 만들고 보냅니다. 보낸 건수를 돌려줌"""
     text = monitor.format_message(ev)
     sent = 0
@@ -99,11 +113,11 @@ def deliver(db, ev, users, store_configs, now, event_id=None, announcement_id=No
             if exists:
                 continue                                       # 같은 알림은 한 번만
             n = Notification(event_id=event_id, announcement_id=announcement_id, user_id=user.id, channel=channel,
-                             text=text, status="held" if quiet else "pending")
+                             text=text, link=ev.get("product_url"), status="held" if quiet else "pending")
             db.add(n)
             db.flush()
             if not quiet:
-                ok = sender(channel, user, text)
+                ok = sender(channel, user, text, ev.get("product_url"))
                 n.status, n.sent_at = ("sent", datetime.now(timezone.utc)) if ok else ("failed", None)
                 sent += ok
     db.commit()
@@ -121,7 +135,7 @@ def retry_pending(db, now, sender=notifier.send):
             continue
         if n.status == "held" and monitor.in_quiet_hours(crud.user_subscriber(user), now.astimezone()):
             continue
-        if sender(n.channel, user, n.text):
+        if sender(n.channel, user, n.text, n.link):
             n.status, n.sent_at = "sent", datetime.now(timezone.utc)
     db.commit()
 
@@ -138,6 +152,7 @@ def run_once(db, feeds=(), now=None, sender=notifier.send):
         watched |= monitor.watch_list(crud.user_subscriber(user), configs)
 
     total = 0
+    ai_budget = {"left": AI_PER_RUN}
     for store, cfg in zip(stores, configs):
         key = f"store:{store.id}"
         st = load_state(db, key)
@@ -150,7 +165,7 @@ def run_once(db, feeds=(), now=None, sender=notifier.send):
             monitor.log(f"{store.name}: 확인 중 오류 — {e} (이번 회차는 여기까지)")
         save_state(db, key, st)
         for ev in events:
-            row = save_event(db, store, ev)
+            row = save_event(db, store, ev, ai_budget)
             total += deliver(db, ev, users, configs, now, event_id=row.id, sender=sender)
         monitor.log(f"{store.name}: 이벤트 {len(events)}건")
 

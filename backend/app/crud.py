@@ -8,9 +8,10 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import address, order_flow, pricing
+from . import address, notifier, order_flow, pricing
 from .models import (BrandSubscription, Character, Franchise, InspectionPhoto, Notification, Order, OrderItem,
-                     OrderStatusLog, Product, StockEvent, Store, Subscription, Warehouse, Watch)
+                     OrderStatusLog, Product, PushSubscription, StockEvent, Store, Subscription, Warehouse,
+                     Watch)
 from .mon import monitor
 from .security import decrypt, encrypt, mask_customs, mask_phone
 
@@ -31,11 +32,12 @@ def list_franchises(db: Session):
     return sorted(rows, key=lambda f: order.index(f.code) if f.code in order else len(order))
 
 
-def list_stores(db: Session, only_enabled=False):
+def list_stores(db: Session, only_enabled=False, include_retired=False):
+    """공식몰 목록. 설정에서 빠진(은퇴한) 몰은 기본으로 숨김"""
     q = select(Store).order_by(Store.id)
     if only_enabled:
         q = q.where(Store.enabled.is_(True))
-    return db.scalars(q).all()
+    return [s for s in db.scalars(q).all() if include_retired or not s.opts.get("retired")]
 
 
 def store_options(store):
@@ -161,7 +163,7 @@ def event_out(ev):
             "handle": p.handle, "product_url": product_url(p), "cart_url": cart,
             "price_minor": ev.variant.price_minor if ev.variant else None,
             "characters": [f"{c.franchise_code}:{c.character_code}" for c in p.character_links],
-            "detected_at": ev.detected_at}
+            "detected_at": ev.detected_at, "name_ko": p.name_ko, "summary_ko": p.summary_ko, "category": p.category}
 
 
 def recent_events(db, limit=30, user=None):
@@ -197,6 +199,61 @@ def latency_stats(db):
             "max_seconds": round(max(delays), 1) if delays else None}
 
 
+# ════════════════════════════════════════ 알림 채널
+def set_channel_prefs(db, user, changes):
+    prefs = notifier.prefs(user)
+    prefs.update({k: v for k, v in changes.items() if v is not None})
+    user.channel_prefs = json.dumps(prefs)
+    db.commit()
+
+
+def set_kakao(db, user, phone, consent):
+    if not consent:
+        raise Invalid("알림톡을 받으려면 수신 동의가 필요해요")
+    user.phone_enc = encrypt(phone)
+    user.kakao_consent_at = datetime.now(timezone.utc)
+    db.commit()
+
+
+def clear_kakao(db, user):
+    user.phone_enc, user.kakao_consent_at = None, None
+    db.commit()
+
+
+def add_push(db, user, endpoint, p256dh, auth):
+    row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == endpoint))
+    if row and row.user_id != user.id:
+        db.delete(row)                       # 같은 브라우저가 다른 계정으로 바꿔 로그인 → 새 계정으로 옮김
+        db.flush()
+        row = None
+    if not row:
+        db.add(PushSubscription(user_id=user.id, endpoint=endpoint, p256dh=p256dh, auth=auth))
+    db.commit()
+    db.refresh(user)
+
+
+def remove_push(db, user, endpoint):
+    row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == endpoint,
+                                                   PushSubscription.user_id == user.id))
+    if row:
+        db.delete(row)
+        db.commit()
+        db.refresh(user)
+
+
+def link_telegram(db, user_id, chat_id):
+    """텔레그램 대화방을 웹 계정에 연결. 그 대화방을 쓰던 '텔레그램 전용' 계정이 있으면 대화방만 옮김"""
+    from .models import User
+    old = db.scalar(select(User).where(User.telegram_chat_id == str(chat_id)))
+    if old and old.id != user_id:
+        old.telegram_chat_id = None
+        db.flush()
+    user = db.get(User, user_id)
+    user.telegram_chat_id = str(chat_id)
+    db.commit()
+    return user
+
+
 # ════════════════════════════════════════ 감시기용 구독자 모양
 def user_subscriber(user, db=None):
     """DB 사용자 → 감시기의 구독자 dict ({"name", "characters", "watch", "quiet_hours"})"""
@@ -215,7 +272,7 @@ def new_order_code(db):
 
 def create_order(db, user, data):
     q = pricing.quote([{"price": i.price, "quantity": i.quantity} for i in data.items], data.currency,
-                      data.weight_kg, data.mode)
+                      data.weight_kg, data.mode, category=data.category)
     eng = address.to_english(data.recipient_name, data.address, data.address_detail, data.postal_code)
     warehouse = db.scalar(select(Warehouse).where(Warehouse.country == q["country"], Warehouse.active.is_(True)))
     order = Order(
@@ -244,7 +301,41 @@ def get_order(db, order_id, user=None):
     return order
 
 
+ORDER_EMOJI = {"paid": "💳", "purchased": "🛍", "at_warehouse": "📦", "inspected": "🔍", "shipped": "✈️",
+               "customs": "🛃", "delivered": "🎁", "cancelled": "🙅", "refund_pending": "↩️", "refunded": "💸"}
+
+
+def order_message(order, memo=""):
+    """구매대행 진행 알림 글. 개인정보(이름·주소·전화·통관부호)는 넣지 않음"""
+    label = order_flow.STATUS_LABELS[order.status]
+    lines = [f"{ORDER_EMOJI.get(order.status, '📮')} [신청 진행] {order.code} · {label}",
+             f"{order.items[0].title}" + (f" 외 {len(order.items) - 1}건" if len(order.items) > 1 else "")]
+    if order.status == "shipped" and order.tracking_no:
+        lines.append(f"국제 송장 번호: {order.tracking_no}")
+    if memo:
+        lines.append(f"메모: {memo}")
+    lines.append("자세히: '내 신청'에서 확인해 주세요")
+    return "\n".join(lines)
+
+
+def notify_user(db, user, text, link=None, order_id=None, now=None):
+    """한 사람에게 알림 (켜 둔 채널 모두). 조용한 시간이면 미뤄 두었다가 워커가 나중에 보냄.
+    보낸 기록은 notifications 표에 남김 (실패하면 워커가 1시간 동안 다시 시도)"""
+    now = now or datetime.now(timezone.utc)
+    quiet = monitor.in_quiet_hours(user_subscriber(user), now.astimezone())
+    for channel in notifier.channels_for(user):
+        n = Notification(user_id=user.id, order_id=order_id, channel=channel, text=text, link=link,
+                         status="held" if quiet else "pending")
+        db.add(n)
+        db.flush()
+        if not quiet:
+            ok = notifier.send(channel, user, text, link, db)
+            n.status, n.sent_at = ("sent", datetime.now(timezone.utc)) if ok else ("failed", None)
+    db.commit()
+
+
 def change_status(db, order, to_status, actor, memo="", tracking_no=None, warehouse_code=None):
+    """주문 상태 바꾸기. 고객이 직접 한 일(취소·환불 요청)이 아니면 고객에게 진행 알림"""
     order_flow.check_move(order, to_status)
     if warehouse_code:
         wh = db.scalar(select(Warehouse).where(Warehouse.code == warehouse_code))
@@ -257,6 +348,11 @@ def change_status(db, order, to_status, actor, memo="", tracking_no=None, wareho
     order.status = to_status
     order.updated_at = datetime.now(timezone.utc)
     db.commit()
+    if actor != "customer":
+        try:
+            notify_user(db, order.user, order_message(order, memo), link="/#orders", order_id=order.id)
+        except Exception as e:                     # 알림이 실패해도 상태 변경은 그대로 (기록은 남음)
+            monitor.log(f"신청 진행 알림 실패: {e}")
     return order
 
 

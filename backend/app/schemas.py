@@ -31,9 +31,12 @@ class StoreOut(ORM):
     id: int
     name: str
     base_url: str
+    site_url: str                                            # 화면에서 누르면 열리는 공식 사이트 주소
     currency: str
     platform: str
     enabled: bool
+    kind: str                                                # shop / brand
+    note: str | None                                         # 연결 상태 설명
     franchise_codes: list[str]
 
 
@@ -104,6 +107,9 @@ class EventOut(BaseModel):
     price_minor: int | None
     characters: list[str]
     detected_at: datetime
+    name_ko: str | None = None                               # AI(또는 규칙)가 정리한 한국어 이름
+    summary_ko: str | None = None
+    category: str | None = None
 
 
 class AnnouncementOut(ORM):
@@ -126,6 +132,7 @@ class QuoteIn(BaseModel):
     currency: str = "JPY"
     weight_kg: float = Field(1.0, gt=0, le=30)
     mode: str = "buy"
+    category: str | None = None
 
 
 class AddressIn(BaseModel):
@@ -159,7 +166,8 @@ def check_http_url(v):
 
 class OrderIn(BaseModel):
     mode: str = Field("buy", pattern="^(buy|ship)$")
-    currency: str = Field("JPY", pattern="^(JPY|USD)$")
+    currency: str = Field("JPY", pattern="^(JPY|USD|GBP)$")
+    category: str | None = Field(None, max_length=20)
     weight_kg: float = Field(1.0, gt=0, le=30)
     items: list[OrderItemIn] = Field(min_length=1, max_length=10)
     recipient_name: str = Field(min_length=2, max_length=50)
@@ -223,6 +231,68 @@ class StatusChangeIn(BaseModel):
 class PaymentConfirmIn(BaseModel):
     payment_key: str
     amount: int
+
+
+# ──────────────── 알림 채널
+class ChannelPrefsIn(BaseModel):
+    telegram: bool | None = None
+    discord: bool | None = None
+    webpush: bool | None = None
+    kakao: bool | None = None
+
+
+class KakaoIn(BaseModel):
+    phone: str = Field(pattern=r"^01\d-?\d{3,4}-?\d{4}$")
+    consent: bool = Field(description="알림톡 수신 동의 (true 여야 저장)")
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+# 브라우저 회사들의 푸시 서비스 주소. 서버가 이 주소로 직접 요청을 보내므로, 아무 주소나 받으면
+# 내부망(127.0.0.1, 사내 서버 …)을 두드리는 통로가 될 수 있음(SSRF) → 알려진 푸시 서비스만 허용
+PUSH_HOSTS = ("fcm.googleapis.com",            # 크롬·삼성 인터넷 등
+              "push.services.mozilla.com",     # 파이어폭스 (updates.push.services.mozilla.com)
+              "notify.windows.com",            # 엣지 (wns2-xxx.notify.windows.com)
+              "push.apple.com")                # 사파리 (web.push.apple.com)
+
+
+class PushSubIn(BaseModel):
+    endpoint: str = Field(max_length=600)
+    keys: PushKeys
+
+    @field_validator("endpoint")
+    @classmethod
+    def _push_service(cls, v):
+        from urllib.parse import urlparse
+        u = urlparse(v)
+        host = (u.hostname or "").lower().rstrip(".")
+        if u.scheme != "https" or u.port not in (None, 443) or u.username or u.password:
+            raise ValueError("웹 푸시 주소는 https 여야 해요")
+        if not any(host == h or host.endswith("." + h) for h in PUSH_HOSTS):
+            raise ValueError("브라우저 푸시 서비스 주소가 아니에요")
+        return v
+
+
+# ──────────────── AI
+class LinkIn(BaseModel):
+    url: str = Field(min_length=8, max_length=500)
+
+
+class TextIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class ChatTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
 
 
 TokenOut.model_rebuild()

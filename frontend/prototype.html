@@ -33,6 +33,8 @@
   --r:26px;
 }
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 html{scroll-behavior:smooth}
 body{margin:0;color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;
   background:var(--bg) radial-gradient(var(--dot) 1.6px,transparent 1.7px) 0 0/24px 24px}
@@ -107,6 +109,46 @@ section{padding:18px 0 40px}
 .ctry{display:inline-block;font-size:11px;font-weight:700;color:var(--berry);background:var(--soft);border-radius:8px;padding:1px 6px;white-space:nowrap}
 .cur{font-family:Jua;font-size:13px;background:var(--butter);border-radius:8px;padding:2px 8px}
 .store:has(input:checked){background:#fff9fb;border-color:var(--pink)}
+.store{cursor:default}.store .pick{display:flex;cursor:pointer}
+.store a.meta{color:inherit;text-decoration:none;border-radius:10px}
+.store a.meta:hover b{color:var(--berry);text-decoration:underline}
+.store a.meta b::after{content:" ↗";font-size:12px;color:var(--mute)}
+.store .why{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+.store .feedtag{display:inline-block;font-size:11px;font-weight:700;color:#5a32a3;background:var(--lilac);border-radius:8px;padding:0 6px;margin-left:4px}
+/* ── 알림 채널 ── */
+.chs{display:grid;gap:8px;margin-top:10px}
+.ch{border:2px solid var(--line);border-radius:16px;padding:10px 12px}
+.ch-top{display:flex;align-items:center;gap:10px}
+.ch-top b{flex:1}
+.ch .st{font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;background:#f3edf0;color:var(--mute);white-space:nowrap}
+.ch .st.on{background:var(--mint);color:var(--ok)}
+.ch-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.ch-act input[type=text],.ch-act input[type=tel],.ch-act input[type=url]{flex:1 1 180px;min-height:40px;border:2px solid var(--line);border-radius:12px;padding:0 10px;background:#fff9fb}
+.ch-act button{min-height:38px;font-size:14px}
+.ch-act code{background:var(--butter);border-radius:8px;padding:2px 6px;font-size:13px;overflow-wrap:anywhere}
+/* ── AI ── */
+.ai-tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(90deg,#b46cf0,var(--berry));border-radius:99px;padding:1px 8px;vertical-align:middle}
+.say{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.say input{flex:1 1 200px;min-height:42px;border:2px solid var(--line);border-radius:999px;padding:0 14px;background:#fff9fb}
+.say button{min-height:42px}
+.sugg{margin-top:8px;font-size:14px}
+.sugg .chip{min-height:34px;font-size:13px;margin:2px}
+.aibox{background:linear-gradient(135deg,#fdf0ff,#fff4f8);border:2px dashed #e7b8f5;border-radius:16px;padding:10px 12px;font-size:14px;margin:-4px 0 12px}
+.urlrow{display:flex;gap:6px}.urlrow input{flex:1}
+.urlrow button{white-space:nowrap}
+.item .sum{font-size:13px;color:var(--ink);margin-top:2px}
+#helpBtn{position:fixed;right:18px;bottom:18px;z-index:8;min-height:52px;padding:0 18px;font-weight:700;background:var(--berry);color:#fff;border-color:var(--berry);box-shadow:0 6px 0 #b8245f}
+#help{position:fixed;right:18px;bottom:84px;z-index:8;width:min(380px,calc(100vw - 36px));max-height:min(560px,70vh);display:flex;flex-direction:column;background:#fff;border:2px solid var(--pink);border-radius:24px;box-shadow:0 16px 40px #e0357a33;overflow:hidden}
+#help[hidden]{display:none}
+#help header{padding:12px 16px;background:var(--soft);display:flex;justify-content:space-between;align-items:center}
+#help header h3{font-size:19px}
+#help header button{min-height:34px;padding:0 10px}
+#helpLog{flex:1;overflow-y:auto;padding:12px;display:grid;gap:8px;align-content:start}
+.msg{max-width:85%;padding:8px 12px;border-radius:16px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{justify-self:end;background:var(--berry);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{justify-self:start;background:var(--soft);border-bottom-left-radius:4px}
+#helpForm{display:flex;gap:6px;padding:10px;border-top:2px solid var(--soft)}
+#helpForm input{flex:1;min-height:42px;border:2px solid var(--line);border-radius:999px;padding:0 14px}
 label.sw{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
 label.sw input{width:20px;height:20px;accent-color:var(--berry)}
 
@@ -141,6 +183,16 @@ label.sw input{width:20px;height:20px;accent-color:var(--berry)}
 .acts a{background:var(--berry);color:#fff;border:2px solid var(--berry)}
 @media(max-width:600px){.item{grid-template-columns:56px minmax(0,1fr)}.thumb{width:56px;height:56px;font-size:12px}.acts{grid-column:1/-1;flex-direction:row}.acts>*{flex:1}}
 .empty{text-align:center;padding:40px 16px;border:2px dashed var(--pink);border-radius:24px;color:var(--mute);background:#fffafc}
+/* ── 공식 공지·발매 소식 ── */
+.notices{margin-top:20px}
+.notices h3{font-size:22px;display:flex;align-items:center;gap:8px}
+.nlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.nlist li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:16px;background:var(--butter)}
+.nlist li.mine-n{background:#fff0c2;box-shadow:inset 0 0 0 2px #f5cf63}
+.nlist .dot{margin-top:3px}
+.nlist .meta{flex:1;line-height:1.4;overflow-wrap:anywhere}
+.nlist a{color:var(--ink);font-weight:700;text-decoration:none}.nlist a:hover{text-decoration:underline;color:var(--berry)}
+.nlist small{display:block;font-size:12px;color:var(--mute)}
 
 /* ── 알림 말풍선 ── */
 #toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);width:min(430px,92vw);z-index:9;background:#fff;border:2px solid var(--pink);border-radius:24px;padding:14px 16px 14px 60px;box-shadow:0 12px 30px #e0357a33;transition:transform .4s cubic-bezier(.2,1.4,.4,1)}
@@ -233,20 +285,26 @@ footer a{color:var(--mute)}
         <button class="switch" id="allSwitch" role="switch" aria-checked="false"><span class="sr">브랜드 전체 구독</span></button>
       </div>
       <p class="mine" id="mine"></p>
+      <form class="say" id="sayForm" hidden>
+        <label class="sr" for="sayText">말로 캐릭터 고르기</label>
+        <input id="sayText" placeholder="말로 골라도 돼요: 쿠로미랑 시나모롤 알려줘" maxlength="200">
+        <button>✨ 찾기</button>
+      </form>
+      <div class="sugg" id="sugg" role="status"></div>
     </div>
 
     <div class="card">
       <h3><span class="ico" aria-hidden="true">🛍</span>지켜볼 공식몰</h3>
       <div class="stores" id="stores"></div>
-      <p class="note" style="margin:10px 0 0">더 많은 공식몰(산리오 일본, 포켓몬센터, 팝마트 …)은 준비 중이에요.</p>
+      <p class="note" style="margin:10px 0 0" id="storeNote">몰 이름을 누르면 공식 사이트가 새 창으로 열려요.</p>
     </div>
 
     <div class="card">
       <h3><span class="ico" aria-hidden="true">🔔</span>알림 받는 곳</h3>
-      <label class="sw"><input type="checkbox" checked> 디스코드</label>
-      <label class="sw"><input type="checkbox" id="tg" disabled> 텔레그램 <span class="note">(봇에게 /start 를 보내면 연결돼요)</span></label>
-      <label class="sw"><input type="checkbox" disabled> 웹 푸시 · 카카오 알림톡 <span class="note">(나중에)</span></label>
+      <div class="chs" id="chs"><p class="note">로그인하면 텔레그램 · 디스코드 · 웹 푸시 · 카카오 알림톡 중에서 골라 받을 수 있어요.</p></div>
       <label class="sw"><input type="checkbox" id="quiet"> 밤 12시~아침 7시는 조용히</label>
+      <button id="testNotify" hidden>🔔 테스트 알림 보내기</button>
+      <p class="note" id="chErr" role="status"></p>
     </div>
   </div>
 
@@ -261,6 +319,12 @@ footer a{color:var(--mute)}
       </form>
       <p class="err" id="wishErr" role="alert"></p>
       <ul class="wishes" id="wishes"></ul>
+    </div>
+
+    <div class="card notices" id="noticeCard">
+      <h3><span class="ico" aria-hidden="true" style="background:var(--butter)">📣</span>공식 공지 · 발매 소식</h3>
+      <p class="note" style="margin:6px 0 0">예약·추첨·발매일 소식이에요. 고른 캐릭터의 브랜드 소식은 알림으로도 보내 드려요.</p>
+      <ul class="nlist" id="notices"></ul>
     </div>
 
     <div class="feedhead">
@@ -289,10 +353,12 @@ footer a{color:var(--mute)}
     </fieldset>
     <fieldset>
       <legend><span>2</span>상품</legend>
-      <div class="f"><label for="url">상품 링크 (공식몰에 없는 상품도 링크만 있으면 요청 가능)</label><input id="url" inputmode="url" placeholder="https://www.sanrio.com/products/…"></div>
+      <div class="f"><label for="url">상품 링크 (공식몰에 없는 상품도 링크만 있으면 요청 가능)</label>
+        <div class="urlrow"><input id="url" inputmode="url" placeholder="https://www.sanrio.com/products/…"><button type="button" id="aiFill" hidden>✨ AI로 채우기</button></div></div>
+      <div class="aibox" id="aiInfo" hidden></div>
       <div class="f"><label for="pname">상품 이름</label><input id="pname" placeholder="예: 쿠로미 인형"></div>
       <div class="row">
-        <div class="f"><label for="cur">통화</label><select id="cur"><option value="JPY">일본 엔 (¥)</option><option value="USD">미국 달러 ($)</option></select></div>
+        <div class="f"><label for="cur">통화</label><select id="cur"><option value="JPY">일본 엔 (¥)</option><option value="USD">미국 달러 ($)</option><option value="GBP">영국 파운드 (£)</option></select></div>
         <div class="f"><label for="price">상품 가격</label><input id="price" type="number" min="0" step="0.01" inputmode="decimal" value="1980"></div>
         <div class="f"><label for="qty">수량</label><input id="qty" type="number" min="1" max="10" value="1"></div>
         <div class="f"><label for="kg">예상 무게</label><select id="kg"><option value=".5">0.5kg 이하 (키링·뱃지)</option><option value="1" selected>1kg 이하 (작은 인형)</option><option value="2">2kg 이하 (큰 인형)</option><option value="3">3kg 이하</option></select></div>
@@ -336,6 +402,13 @@ footer a{color:var(--mute)}
   <h2 style="font-size:clamp(26px,3vw,34px);margin-bottom:16px">내 신청</h2>
   <div class="ord" id="orders"></div>
 </div></section>
+
+<button id="helpBtn" hidden aria-expanded="false" aria-controls="help">💬 굿즈 도우미</button>
+<section id="help" hidden aria-label="굿즈 도우미">
+  <header><h3>💬 굿즈 도우미 <span class="ai-tag" id="helpTag">AI</span></h3><button id="helpClose" aria-label="도우미 닫기">닫기</button></header>
+  <div id="helpLog" aria-live="polite"><div class="msg bot">안녕하세요! 재입고 알림, 구매대행, 관세, 내 신청 상태 무엇이든 물어보세요 🎀</div></div>
+  <form id="helpForm"><label class="sr" for="helpText">도우미에게 묻기</label><input id="helpText" placeholder="예) 미국에서 사면 관세가 붙어?" maxlength="500"><button class="pri">보내기</button></form>
+</section>
 
 <footer>콕알림 · 캐릭터 그림 대신 색 동그라미로 표현했어요 · 상품 사진과 구매는 각 공식몰에서 · <a href="/legal/terms">이용약관</a> · <a href="/legal/privacy">개인정보처리방침</a></footer>
 
@@ -387,8 +460,10 @@ const store = {   // localStorage: 새로고침해도 고른 것이 남도록
 };
 const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";   // http(s) 주소만 링크로 (javascript: 주소 막기)
 const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
-const money = (n, cur) => cur === "USD" ? "$" + n.toFixed(2) : "¥" + Math.round(n).toLocaleString();
-const rate = cur => cur === "USD" ? (+$("#usd").value || 1450) : (+$("#jpy").value || 9.3);
+const SIGN = {JPY: "¥", USD: "$", GBP: "£"};
+const money = (n, cur) => cur === "JPY" ? "¥" + Math.round(n).toLocaleString() : (SIGN[cur] || cur + " ") + n.toFixed(2);
+let FX = {GBP: 1850};
+const rate = cur => cur === "USD" ? (+$("#usd").value || 1450) : cur === "GBP" ? FX.GBP : (+$("#jpy").value || 9.3);
 const charOf = key => { const [b, c] = (key || ":").split(":"); const ch = BRANDS[b]?.chars[c];
   return ch ? {brand: b, name: ch[0], color: ch[1]} : {brand: b, name: BRANDS[b]?.name || "새 굿즈", color: "#f3e8ee"} };
 const storeById = id => STORES.find(s => s.id === id);
@@ -425,9 +500,14 @@ function renderBrands(){
   $("#mine").innerHTML = names.length ? `내 최애: <b>${names.map(esc).join(", ")}</b>` : "아직 고른 캐릭터가 없어요.";
 }
 function renderStores(){
-  $("#stores").innerHTML = STORES.map(s => `<label class="store ${s.off ? "off" : ""}"><input type="checkbox" data-s="${s.id}" ${storesOn.includes(s.id) && !s.off ? "checked" : ""} ${s.off ? "disabled" : ""}>
-    <span class="ctry">${s.flag}</span><span class="meta"><b>${esc(s.name)}</b><small>${s.brands.map(b => esc(BRANDS[b]?.name || b)).join(" · ")}${s.off ? " · 준비 중" : ""}</small></span>
-    <span class="cur">${s.cur === "USD" ? "$" : "¥"}</span></label>`).join("");
+  // 체크박스 = 피드에 보일지, 몰 이름 = 공식 사이트 바로가기(새 창)
+  $("#stores").innerHTML = STORES.map(s => `<div class="store ${s.off ? "off" : ""}">
+    <label class="pick"><input type="checkbox" data-s="${s.id}" ${storesOn.includes(s.id) && !s.off ? "checked" : ""} ${s.off ? "disabled" : ""}><span class="sr">${esc(s.name)} 소식 보기</span></label>
+    <span class="ctry">${s.flag}</span>
+    <a class="meta" href="${esc(safeUrl(s.url) || "#")}" target="_blank" rel="noopener" title="${esc(s.name)} 공식 사이트 열기"><b>${esc(s.name)}</b>
+      <small>${s.brands.map(b => esc(BRANDS[b]?.name || b)).join(" · ")}${s.kind === "brand" ? '<span class="feedtag">발매 소식 연결</span>' : s.off ? " · 바로가기만" : ""}</small>
+      ${s.note && (s.off || s.kind === "brand") ? `<span class="why">${esc(s.note)}</span>` : ""}</a>
+    <span class="cur">${SIGN[s.cur] || s.cur}</span></div>`).join("");
 }
 function renderWishes(){
   $("#wishes").innerHTML = wishes.length ? wishes.map((w, i) => { const s = storeById(w.store);
@@ -443,13 +523,28 @@ function renderFeed(){
     return `<article class="item ${wantsEvent(f) ? "mine-item" : ""}">
       <div class="thumb" style="background:${ch.color}">${esc(ch.name)}</div>
       <div><span class="kind ${f.k === "re" ? "k-re" : "k-new"}">${f.k === "re" ? "재입고" : "신상품"}</span><span class="note"><span class="ctry">${s.flag}</span> ${esc(s.name)} · ${esc(f.ago)}</span>
-        <h4>${esc(f.ko)}</h4><div class="orig">${esc(f.orig)}</div>
+        <h4>${esc(f.ko)}</h4>${f.ko !== f.orig ? `<div class="orig">${esc(f.orig)}</div>` : ""}${f.sum ? `<div class="sum"><span class="ai-tag">AI</span> ${esc(f.sum)}</div>` : ""}
         <div class="price"><b>${money(f.p, s.cur)}</b> <span class="note">(약 ${won(f.p * rate(s.cur))})</span>${f.lim ? ' · <span class="lim">1인 수량 제한</span>' : ""}</div></div>
       <div class="acts"><a href="${esc(safeUrl(f.cart) || safeUrl(f.url) || s.url + "/search?q=" + q)}" target="_blank" rel="noopener">${f.cart ? "장바구니 담기" : "공식몰에서 보기"}</a><button data-buy="${feed.indexOf(f)}">대신 사 주세요</button></div>
     </article>`;
-  }).join("") : `<div class="empty">조건에 맞는 입고 소식이 아직 없어요 🥺<br>캐릭터나 공식몰을 더 골라 보세요.</div>`;
+  }).join("") : `<div class="empty">${online && !feed.length ? "아직 감시 워커가 찾은 입고 소식이 없어요 🥺<br>워커가 공식몰을 한 바퀴 돌면(1~2분) 여기에 채워져요." : "조건에 맞는 입고 소식이 아직 없어요 🥺<br>캐릭터나 공식몰을 더 골라 보세요."}</div>`;
 }
-function renderAll(){ renderBrands(); renderStores(); renderWishes(); renderFeed(); }
+/* 공식 공지·발매 소식 (서버: /api/announcements — 감시 워커가 공식몰 블로그·브랜드 사이트 RSS 에서 모음) */
+let notices = [
+  {f: "chiikawa", feed: "치이카와 마켓 공지", title: "【抽選販売】ハチワレ ぬいぐるみBIG 受付のお知らせ", url: "https://chiikawamarket.jp/blogs/info", ago: "1시간 전"},
+  {f: "sonnyangel", feed: "소니엔젤 발매 소식", title: "Sonny Angel Cat Christmas Series 11월 13일 전 세계 동시 발매", url: "https://www.sonnyangel.com", ago: "어제"},
+];
+const myBrands = () => new Set(subs.map(k => k.split(":")[0]));
+function renderNotices(){
+  const only = $("#onlyMine").checked, mine = myBrands();
+  const list = notices.filter(n => !only || mine.has(n.f)).slice(0, 6);
+  $("#notices").innerHTML = list.length ? list.map(n => { const b = BRANDS[n.f], color = b ? Object.values(b.chars)[0][1] : "#fff4c9";
+    return `<li class="${mine.has(n.f) ? "mine-n" : ""}"><span class="dot" style="background:${color}" aria-hidden="true"></span><span class="meta">
+      ${safeUrl(n.url) ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>` : `<b>${esc(n.title)}</b>`}
+      <small>${esc(n.feed)}${b ? " · " + esc(b.name) : ""} · ${esc(n.ago)}</small></span></li>`; }).join("")
+    : `<li class="note" style="background:#fffafc">${only ? "고른 캐릭터의 브랜드 공지가 아직 없어요." : "아직 모은 공지가 없어요. 감시 워커가 공식몰 공지를 확인하면 여기에 보여요."}</li>`;
+}
+function renderAll(){ renderBrands(); renderStores(); renderWishes(); renderNotices(); renderFeed(); }
 
 /* ────────── 동작 ────────── */
 $("#brands").onclick = e => { const b = e.target.closest("[data-b]"); if (!b) return; brand = b.dataset.b; renderBrands(); };
@@ -462,7 +557,7 @@ async function toggleSub(key){
     subs = on ? subs.filter(x => x !== key) : [...subs, key];
     store.set("ck_subs2", subs);
   }
-  renderBrands(); renderFeed();
+  renderBrands(); renderNotices(); renderFeed();
 }
 $("#chips").onclick = e => { const b = e.target.closest("[data-c]"); if (b) toggleSub(b.dataset.c) };
 $("#allSwitch").onclick = () => toggleSub(brand + ":*");
@@ -471,7 +566,7 @@ $("#stores").onchange = e => {
   storesOn = e.target.checked ? [...storesOn, id] : storesOn.filter(x => x !== id);
   store.set("ck_stores2", storesOn); renderFeed();
 };
-$("#onlyMine").onchange = renderFeed;
+$("#onlyMine").onchange = () => { renderNotices(); renderFeed() };
 
 // 찜하기: 지원하는 공식몰의 상품 주소인지 확인 (감시기의 watch_list 와 같은 규칙)
 $("#wishForm").onsubmit = async e => {
@@ -597,7 +692,7 @@ function serverCalc(){
   clearTimeout(qTimer);
   qTimer = setTimeout(async () => {
     try {
-      const q = await api("/api/quote", {method: "POST", body: {items: [{price: +$("#price").value || 0.01, quantity: Math.max(1, +$("#qty").value || 1)}], currency: $("#cur").value, weight_kg: +$("#kg").value, mode}});
+      const q = await api("/api/quote", {method: "POST", body: {items: [{price: +$("#price").value || 0.01, quantity: Math.max(1, +$("#qty").value || 1)}], currency: $("#cur").value, weight_kg: +$("#kg").value, mode, category: aiCategory}});
       $("#total").textContent = won(q.total_krw);
       $("#lines").innerHTML = Object.entries(LINE).filter(([k]) => q[k] || ["goods_krw", "fee_krw", "intl_shipping_krw"].includes(k))
         .map(([k, t]) => `<tr><td class="${mode === "ship" && k.startsWith("goods") || mode === "ship" && k.startsWith("local") ? "note" : ""}">${t}${mode === "ship" && (k === "goods_krw" || k === "local_shipping_krw") ? " — 공식몰에서 직접 결제 (합계 제외)" : ""}</td><td>${won(q[k])}</td></tr>`).join("") +
@@ -624,7 +719,7 @@ $("#form").onsubmit = async e => {
   if (online) {
     if (!me) { $("#formErr").textContent = "신청하려면 먼저 로그인해 주세요 (화면 위쪽)."; scrollTo({top: 0}); return; }
     try {
-      const o = await api("/api/orders", {method: "POST", body: {mode, currency: $("#cur").value, weight_kg: +$("#kg").value,
+      const o = await api("/api/orders", {method: "POST", body: {mode, currency: $("#cur").value, weight_kg: +$("#kg").value, category: aiCategory,
         items: [{url: $("#url").value.trim() || "https://example.com", title: $("#pname").value || "이름 없는 상품", price: +$("#price").value, quantity: Math.max(1, +$("#qty").value || 1)}],
         recipient_name: $("#name").value, phone: $("#tel").value, customs_code: p, postal_code: $("#zip").value, address: $("#addr").value, address_detail: $("#addr2").value}});
       await pay(o);
@@ -700,7 +795,7 @@ async function loadWishes(){
 async function loadFeed(){
   const events = await api(me ? "/api/events" : "/api/events");
   feed = events.map(e => ({k: e.kind === "restock" ? "re" : "new", c: e.characters[0] || null, cs: e.characters, s: (STORES.find(s => s.name === e.store) || {}).id,
-    orig: e.title || e.handle, ko: e.title || e.handle, p: e.price_minor == null ? 0 : e.price_minor / 100, lim: false, ago: ago(e.detected_at), url: e.product_url, cart: e.cart_url}));
+    orig: e.title || e.handle, ko: e.name_ko || e.title || e.handle, sum: e.summary_ko, p: e.price_minor == null ? 0 : e.price_minor / 100, lim: false, ago: ago(e.detected_at), url: e.product_url, cart: e.cart_url}));
 }
 function renderAcct(){
   $("#acct").hidden = false;
@@ -742,22 +837,157 @@ async function connect(){
   Object.keys(BRANDS).forEach(k => delete BRANDS[k]);
   franchises.forEach(f => BRANDS[f.code] = {name: f.name_ko, chars: Object.fromEntries(f.characters.map(c => [c.code, [c.name_ko, c.color]]))});
   STORES.length = 0;
-  stores.forEach(s => STORES.push({id: "s" + s.id, name: s.name, url: s.base_url, flag: s.currency === "USD" ? "미국" : "일본", cur: s.currency, brands: s.franchise_codes, off: !s.enabled}));
+  stores.forEach(s => STORES.push({id: "s" + s.id, name: s.name, url: s.site_url, flag: {USD: "미국", GBP: "영국"}[s.currency] || "일본", cur: s.currency, brands: s.franchise_codes, off: !s.enabled, kind: s.kind, note: s.note}));
   storesOn = STORES.filter(s => !s.off).map(s => s.id);
   if (!BRANDS[brand]) brand = Object.keys(BRANDS)[0];
-  $("#jpy").value = fx.JPY; $("#usd").value = fx.USD;
+  $("#jpy").value = fx.JPY; $("#usd").value = fx.USD; FX = fx;
   me = null;
   if (token) { try { me = await api("/api/me") } catch { token = ""; localStorage.removeItem("ck_token") } }
   if (!me) { wishes = []; orders = []; $("#ordCount").textContent = 0 }   // 로그인 전: 서버 데이터만 보여 줌
   if (me) {
     subs = await api("/api/me/subscriptions"); await loadWishes(); await loadOrders();
-    $("#quiet").checked = me.quiet_start === 0 && me.quiet_end === 7; $("#tg").checked = me.telegram_linked;
+    $("#quiet").checked = me.quiet_start === 0 && me.quiet_end === 7;
+    await loadChannels(); $("#sayForm").hidden = false; $("#aiFill").hidden = false; $("#helpBtn").hidden = false;
+    const st = await api("/api/ai/status"); $("#helpTag").textContent = st.enabled ? "AI" : "자동 답변";
   }
   await loadFeed();
+  notices = (await api("/api/announcements")).map(a => ({f: a.franchise_code, feed: a.feed_name, title: a.title, url: a.url, ago: ago(a.detected_at)}));
   $("#sim").hidden = true;
   $("#feedNote").textContent = "감시 워커(python -m backend.app.worker)가 공식몰에서 찾은 실제 입고 소식이에요. 원화는 서버 환율로 계산한 대략적인 값이에요.";
   renderAcct(); renderStats(); renderAll(); calc(); serverCalc();
 }
+
+/* ────────── 알림 받는 곳: 텔레그램 · 디스코드 · 웹 푸시 · 카카오 알림톡 ────────── */
+let channelInfo = null, openCh = null;
+const CH_HOW = {telegram: "텔레그램 봇이 대화방으로 보내요", discord: "디스코드 채널 웹후크로 보내요",
+                webpush: "이 브라우저 알림창에 떠요 (앱 설치 없이)", kakao: "카카오톡으로 받아요 (번호·수신 동의 필요)"};
+async function loadChannels(){ channelInfo = await api("/api/me/channels"); renderChannels() }
+function renderChannels(){
+  if (!channelInfo) return;
+  $("#testNotify").hidden = false;
+  $("#chs").innerHTML = channelInfo.channels.map(c => {
+    const state = !c.server_ready ? "서버 준비 전" : c.connected ? (c.enabled ? "받는 중" : "꺼 둠") : "연결 전";
+    const extra = c.channel === "kakao" && channelInfo.kakao_mock ? " · 가상 발송" : "";
+    return `<div class="ch" data-ch="${c.channel}"><div class="ch-top">
+      <input type="checkbox" class="chOn" aria-label="${esc(c.label)} 받기" ${c.enabled ? "checked" : ""} ${c.connected ? "" : "disabled"}>
+      <b>${esc(c.label)}</b><span class="st ${c.connected && c.enabled ? "on" : ""}">${state}${extra}</span>
+      <button class="chSet" aria-expanded="${openCh === c.channel}" ${c.server_ready ? "" : "disabled"}>${c.connected ? "설정" : "연결하기"}</button></div>
+      <p class="note" style="margin:4px 0 0">${CH_HOW[c.channel]}${c.server_ready ? "" : " — 운영자가 서버 설정을 마치면 쓸 수 있어요"}</p>
+      ${openCh === c.channel ? chPanel(c) : ""}</div>`;
+  }).join("");
+}
+function chPanel(c){
+  if (c.channel === "telegram") return `<div class="ch-act"><button class="pri" data-do="tgLink">텔레그램 연결 코드 받기</button><span id="tgOut"></span></div>`;
+  if (c.channel === "discord") return `<div class="ch-act"><label class="sr" for="dcUrl">디스코드 웹후크 주소</label><input type="url" id="dcUrl" placeholder="https://discord.com/api/webhooks/…"><button class="pri" data-do="dcSave">저장</button>${c.connected ? '<button data-do="dcDel">끊기</button>' : ""}</div>`;
+  if (c.channel === "webpush") return `<div class="ch-act"><button class="pri" data-do="wpOn">이 브라우저에서 받기</button>${c.connected ? '<button data-do="wpOff">이 브라우저 끊기</button>' : ""}<span class="note">브라우저가 알림 허용을 물어요</span></div>`;
+  return `<div class="ch-act"><label class="sr" for="kkPhone">휴대전화 번호</label><input type="tel" id="kkPhone" placeholder="010-1234-5678">
+    <label class="sw" style="min-height:0"><input type="checkbox" id="kkOk"> 알림톡 수신 동의</label><button class="pri" data-do="kkSave">저장</button>${c.connected ? '<button data-do="kkDel">끊기</button>' : ""}</div>`;
+}
+const b64ToBytes = b => { const s = atob((b + "=".repeat((4 - b.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)) };
+async function pushSubscription(create){
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("이 브라우저는 웹 푸시를 지원하지 않아요");
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub && create) {
+    if (await Notification.requestPermission() !== "granted") throw new Error("브라우저 알림이 차단되어 있어요. 주소창의 자물쇠 아이콘에서 허용해 주세요");
+    const {public_key} = await api("/api/push/key");
+    sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToBytes(public_key)});
+  }
+  return sub;
+}
+$("#chs").onchange = async e => {
+  if (!e.target.classList.contains("chOn")) return;
+  const ch = e.target.closest("[data-ch]").dataset.ch;
+  channelInfo = await api("/api/me/channels", {method: "PATCH", body: {[ch]: e.target.checked}}); renderChannels();
+};
+$("#chs").onclick = async e => {
+  const set = e.target.closest(".chSet");
+  if (set) { const ch = set.closest("[data-ch]").dataset.ch; openCh = openCh === ch ? null : ch; return renderChannels() }
+  const b = e.target.closest("[data-do]"); if (!b) return;
+  $("#chErr").textContent = "";
+  try {
+    switch (b.dataset.do) {
+      case "tgLink": { const r = await api("/api/me/telegram/link", {method: "POST"});
+        $("#tgOut").innerHTML = r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">텔레그램 열어서 연결하기 →</a> <span class="note">10분 안에 눌러 주세요</span>`
+                                      : `봇에게 이렇게 보내 주세요: <code>/start ${esc(r.code)}</code>`; return }
+      case "dcSave": me = await api("/api/me", {method: "PATCH", body: {discord_webhook: $("#dcUrl").value.trim()}}); break;
+      case "dcDel": me = await api("/api/me", {method: "PATCH", body: {discord_webhook: ""}}); break;
+      case "wpOn": { const sub = await pushSubscription(true); await api("/api/me/push", {method: "POST", body: sub.toJSON()}); break }
+      case "wpOff": { const sub = await pushSubscription(false); if (sub) { await api("/api/me/push/remove", {method: "POST", body: sub.toJSON()}); await sub.unsubscribe() } break }
+      case "kkSave": await api("/api/me/kakao", {method: "POST", body: {phone: $("#kkPhone").value.trim(), consent: $("#kkOk").checked}}); break;
+      case "kkDel": await api("/api/me/kakao", {method: "DELETE"}); break;
+    }
+    openCh = null; await loadChannels(); toast("저장했어요 💗", "아래 '테스트 알림 보내기'로 확인해 보세요.");
+  } catch (err) { $("#chErr").textContent = err.message }
+};
+$("#testNotify").onclick = async () => {
+  try { const r = await api("/api/me/notify-test", {method: "POST"});
+    toast("테스트 알림을 보냈어요", r.results.map(x => `${x.label} ${x.ok ? "✓" : "✗"}`).join(" · ")) }
+  catch (err) { $("#chErr").textContent = err.message }
+};
+
+/* ────────── AI: 말로 구독하기 ────────── */
+let suggested = [];
+$("#sayForm").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("#sayText").value.trim(); if (!text) return;
+  $("#sugg").textContent = "찾는 중…";
+  try {
+    const r = await api("/api/ai/subscribe-intent", {method: "POST", body: {text}});
+    suggested = r.keys.filter(k => !subs.includes(k));
+    $("#sugg").innerHTML = `${r.source === "ai" ? '<span class="ai-tag">AI</span> ' : ""}${esc(r.reply)}` +
+      (r.keys.length ? `<div>${r.labels.map((l, i) => `<span class="chip" style="display:inline-flex;align-items:center;border:2px solid var(--line);border-radius:999px;padding:0 10px">${subs.includes(r.keys[i]) ? "♥ " : ""}${esc(l)}</span>`).join("")}</div>` : "") +
+      (suggested.length ? `<button class="pri" id="subAll" style="margin-top:6px">${suggested.length}개 구독하기</button>` : r.keys.length ? `<p class="note">이미 모두 구독 중이에요.</p>` : "");
+  } catch (err) { $("#sugg").textContent = err.message }
+};
+$("#sugg").onclick = async e => {
+  if (e.target.id !== "subAll") return;
+  for (const k of suggested) subs = await api("/api/me/subscriptions", {method: "POST", body: {key: k}});
+  $("#sugg").innerHTML = `구독했어요 💗 신상품이 올라오면 알려 드릴게요.`; suggested = []; $("#sayText").value = "";
+  renderBrands(); renderNotices(); renderFeed();
+};
+
+/* ────────── AI: 상품 링크로 구매대행 신청서 채우기 ────────── */
+let aiCategory = null;
+$("#aiFill").onclick = async () => {
+  const url = $("#url").value.trim();
+  if (!url) { $("#url").focus(); return }
+  $("#aiInfo").hidden = false; $("#aiInfo").textContent = "상품 정보를 읽는 중…";
+  try {
+    const r = await api("/api/ai/analyze-link", {method: "POST", body: {url}});
+    aiCategory = r.category;
+    $("#pname").value = r.name_ko && r.name_ko !== r.title ? `${r.name_ko} (${r.title})` : r.title;
+    if (["JPY", "USD", "GBP"].includes(r.currency)) $("#cur").value = r.currency;
+    if (r.price != null) $("#price").value = r.price;
+    if (r.weight_kg) $("#kg").value = [".5", "1", "2", "3"].find(v => +v >= r.weight_kg) || "3";
+    $("#aiInfo").innerHTML = `${r.source === "ai" ? '<span class="ai-tag">AI</span> ' : ""}<b>${esc(r.store)}</b> · ${esc(r.category_label)} (관세율 ${Math.round(r.duty_rate * 100)}% 가정) · 예상 ${r.weight_kg}kg` +
+      (r.summary_ko ? `<br>${esc(r.summary_ko)}` : "") +
+      (r.options.length > 1 ? `<br>옵션: ${r.options.map(o => `${esc(o.title)}${o.available ? "" : " (품절)"}`).join(" · ")}` : "") +
+      `<br><span class="note">자동으로 채운 값이에요. 신청 전에 한 번 확인해 주세요.</span>`;
+    calc(); serverCalc();
+  } catch (err) { aiCategory = null; $("#aiInfo").textContent = err.message }
+};
+$("#url").addEventListener("input", () => { aiCategory = null; $("#aiInfo").hidden = true });
+
+/* ────────── AI: 굿즈 도우미 ────────── */
+let helpHistory = [];
+const helpOpen = open => { $("#help").hidden = !open; $("#helpBtn").setAttribute("aria-expanded", open); if (open) $("#helpText").focus() };
+$("#helpBtn").onclick = () => helpOpen($("#help").hidden);
+$("#helpClose").onclick = () => { helpOpen(false); $("#helpBtn").focus() };
+$("#helpForm").onsubmit = async e => {
+  e.preventDefault();
+  const message = $("#helpText").value.trim(); if (!message) return;
+  $("#helpText").value = "";
+  const log = $("#helpLog");
+  log.insertAdjacentHTML("beforeend", `<div class="msg me">${esc(message)}</div><div class="msg bot" id="helpWait">생각하는 중…</div>`);
+  log.scrollTop = log.scrollHeight;
+  try {
+    const r = await api("/api/ai/chat", {method: "POST", body: {message, history: helpHistory}});
+    $("#helpWait").textContent = r.answer;
+    helpHistory = [...helpHistory, {role: "user", content: message}, {role: "assistant", content: r.answer}].slice(-12);
+  } catch (err) { $("#helpWait").textContent = err.message }
+  $("#helpWait").removeAttribute("id"); log.scrollTop = log.scrollHeight;
+};
 
 renderStats(); renderAll(); calc(); $("#ordCount").textContent = orders.length;
 connect();

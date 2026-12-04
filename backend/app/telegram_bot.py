@@ -19,6 +19,7 @@ from sqlalchemy import select
 from . import crud, notifier
 from .database import SessionLocal
 from .models import Franchise, User
+from .security import read_link_code
 
 HELP = ("콕알림이에요 🎀 좋아하는 캐릭터 굿즈가 공식몰에 들어오면 바로 알려 드려요.\n"
         "/brands — 캐릭터 고르기\n/list — 내 구독·찜\n/quiet 0 7 — 밤에는 조용히\n"
@@ -53,8 +54,15 @@ def character_buttons(db, user, fcode):
 
 def handle_text(db, chat_id, name, text):
     """메시지 하나에 대한 답장 (글, 버튼). 테스트하기 쉽게 텔레그램 API 와 분리"""
-    user = get_user(db, chat_id, name)
     text = (text or "").strip()
+    parts = text.split()
+    if parts[:1] == ["/start"] and len(parts) == 2:       # 웹에서 받은 연결 코드: /start 12-1765000000-abcd…
+        user_id = read_link_code(parts[1])
+        if not user_id:
+            return "연결 코드가 틀렸거나 10분이 지났어요. 콕알림 화면에서 다시 '텔레그램 연결'을 눌러 주세요.", None
+        user = crud.link_telegram(db, user_id, chat_id)
+        return f"{user.nickname} 님 계정과 연결했어요 💗 이제 이 대화방으로 알림을 보내 드릴게요.", None
+    user = get_user(db, chat_id, name)
     if text.startswith("/start") or text.startswith("/help"):
         return HELP, None
     if text.startswith("/brands"):

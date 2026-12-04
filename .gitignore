@@ -14,3 +14,6 @@ __pycache__/
 uploads/
 monitor/latency.csv
 node_modules/
+# 웹 푸시 개발용 비밀 열쇠 (자동 생성)
+vapid_private.pem
+kokalim.db.bak-*

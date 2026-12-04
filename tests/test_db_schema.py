@@ -34,12 +34,13 @@ class Schema(unittest.TestCase):
                     (product_id,))
         return user_id, product_id, cur.lastrowid
 
-    def test_표_14개가_만들어짐(self):
+    def test_표_15개가_만들어짐(self):
         names = {r[0] for r in self.db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
         self.assertEqual(names, {"users", "franchises", "characters", "stores", "store_franchises", "products",
                                  "variants", "product_characters", "subscriptions", "brand_subscriptions",
-                                 "watches", "stock_events", "notifications", "announcements"})
+                                 "watches", "stock_events", "notifications", "announcements",
+                                 "push_subscriptions"})
 
     def test_브랜드·캐릭터가_franchises_json과_같음(self):
         rows = {(f, c): (name, color) for f, c, name, color in

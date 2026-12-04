@@ -4,6 +4,7 @@
 구매대행 부분(3단계)은 orders 로 시작하는 표들입니다.
 비유: create.sql 은 '설계도', 이 파일은 그 설계도를 파이썬이 알아듣는 말로 옮긴 것.
 """
+import json
 from datetime import datetime, timezone
 
 from sqlalchemy import (BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint,
@@ -47,10 +48,15 @@ class User(Base):
     discord_webhook: Mapped[str | None] = mapped_column(String(300))
     quiet_start: Mapped[int | None] = mapped_column(SmallInteger)              # 조용한 시간 (예: 0시~7시)
     quiet_end: Mapped[int | None] = mapped_column(SmallInteger)
+    # 알림 채널 켜고 끄기 {"telegram": true, "discord": false, ...}. 연결만 되어 있고 여기서 끄면 안 보냄
+    channel_prefs: Mapped[str] = mapped_column(Text, default="{}")
+    phone_enc: Mapped[str | None] = mapped_column(Text)                        # 카카오 알림톡 받을 번호 (암호문)
+    kakao_consent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)     # 알림톡 수신 동의 시각
     created_at: Mapped[datetime] = now_col()
     __table_args__ = (UniqueConstraint("provider", "provider_id"),)
 
     subscriptions = relationship("Subscription", cascade="all, delete-orphan", back_populates="user")
+    push_subscriptions = relationship("PushSubscription", cascade="all, delete-orphan", back_populates="user")
     brand_subscriptions = relationship("BrandSubscription", cascade="all, delete-orphan", back_populates="user")
     watches = relationship("Watch", cascade="all, delete-orphan", back_populates="user")
 
@@ -93,6 +99,22 @@ class Store(Base):
     def franchise_codes(self):
         return [link.franchise_code for link in self.franchise_links]
 
+    @property
+    def opts(self):
+        return json.loads(self.options or "{}")
+
+    @property
+    def note(self):                      # 연결 상태 설명 (예: "사이트맵이 403 이라 자동 확인 불가")
+        return self.opts.get("note")
+
+    @property
+    def kind(self):                      # shop(공식 판매몰) / brand(판매 없는 브랜드 사이트)
+        return self.opts.get("kind", "shop")
+
+    @property
+    def site_url(self):                  # 사람이 여는 주소 (테스트용 file: 상점은 shop_url)
+        return self.opts.get("shop_url", self.base_url).rstrip("/")
+
 
 class StoreFranchise(Base):
     __tablename__ = "store_franchises"
@@ -110,6 +132,12 @@ class Product(Base):
     title: Mapped[str | None] = mapped_column(String(200))
     tags: Mapped[str | None] = mapped_column(String(500))
     published_at: Mapped[str | None] = mapped_column(String(40))               # 공식몰 공개 시각 (지연 측정)
+    # AI(또는 규칙)가 정리한 상품 정보 — backend/app/ai.py
+    name_ko: Mapped[str | None] = mapped_column(String(200))                   # 한국어 상품명
+    summary_ko: Mapped[str | None] = mapped_column(String(300))                # 한 줄 소개
+    category: Mapped[str | None] = mapped_column(String(20))                   # plush / keychain / apparel …
+    weight_kg: Mapped[float | None] = mapped_column()                          # 예상 무게 (구매대행 견적용)
+    ai_source: Mapped[str | None] = mapped_column(String(10))                  # ai / rule
     first_seen_at: Mapped[datetime] = now_col()
     last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     __table_args__ = (UniqueConstraint("store_id", "handle"),)
@@ -188,16 +216,18 @@ class Notification(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     event_id: Mapped[int | None] = mapped_column(ForeignKey("stock_events.id", ondelete="CASCADE"))
     announcement_id: Mapped[int | None] = mapped_column(ForeignKey("announcements.id", ondelete="CASCADE"))
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))   # 구매대행 진행 알림
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     channel: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(10), default="pending")
     text: Mapped[str] = mapped_column(Text, default="")                        # 보낼 메시지 (다시 보낼 때 사용)
+    link: Mapped[str | None] = mapped_column(String(500))                      # 웹 푸시를 눌렀을 때 열 주소
     created_at: Mapped[datetime] = now_col()
     sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     __table_args__ = (
         UniqueConstraint("event_id", "user_id", "channel"),
         UniqueConstraint("announcement_id", "user_id", "channel"),
-        CheckConstraint("channel IN ('console', 'discord', 'telegram')"),
+        CheckConstraint("channel IN ('console', 'discord', 'telegram', 'webpush', 'kakao')"),
         CheckConstraint("status IN ('pending', 'held', 'sent', 'failed', 'expired')"),
     )
     event = relationship("StockEvent")
@@ -212,6 +242,18 @@ class Announcement(Base):
     title: Mapped[str] = mapped_column(String(300))
     url: Mapped[str | None] = mapped_column(String(500))
     detected_at: Mapped[datetime] = now_col()
+
+
+class PushSubscription(Base):
+    """웹 푸시 구독 (브라우저 하나 = 한 줄). 브라우저가 준 주소(endpoint)와 암호화 열쇠를 저장"""
+    __tablename__ = "push_subscriptions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    endpoint: Mapped[str] = mapped_column(String(600), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = now_col()
+    user = relationship("User", back_populates="push_subscriptions")
 
 
 class MonitorState(Base):

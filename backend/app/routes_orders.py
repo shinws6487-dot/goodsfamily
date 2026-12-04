@@ -19,7 +19,8 @@ router = APIRouter(prefix="/api", tags=["구매대행"])
 @router.post("/quote", summary="예상 비용 계산 (로그인 없이)")
 def quote(body: QuoteIn):
     try:
-        return pricing.quote([i.model_dump() for i in body.items], body.currency, body.weight_kg, body.mode)
+        return pricing.quote([i.model_dump() for i in body.items], body.currency, body.weight_kg, body.mode,
+                             category=body.category)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

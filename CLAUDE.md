@@ -40,6 +40,7 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 - **공식몰 감시 주기는 최소 60초**(한 주기 안에서 요청 사이에는 1.5초씩 쉼, 찜 상품은 한 번에 10개까지 돌아가며 확인), 실패(429/503) 시 점점 길게 쉬고 `Retry-After`를 따른다. User-Agent에 연락처 표기(`config.json`의 `contact`, 없으면 접속 거부). 공식몰 서버에 부담 주지 않기.
 - **캐릭터 그림·로고·공식 이미지를 넣지 않는다.** (저작권·상표) UI는 색 동그라미 + 이름 텍스트로 표현. 상품 이미지는 공식몰 링크로 대신. 브랜드 이름은 "어느 몰의 무슨 상품인지" 알리는 용도로만 쓰고, 공식 서비스인 것처럼 보이게 하지 않는다.
 - **새 공식몰은 확인부터.** robots.txt·사이트맵·상품 `.js`(또는 JSON-LD)를 몇 번만 요청해 확인하고(요청 사이 2초 이상), 막혀 있으면 우회하지 않고 후보에서 뺀다. 확인 전인 몰은 `enabled: false`.
+- **AI 에 개인정보를 보내지 않는다.** 도우미 Q&A 의 맥락에는 구독·찜·신청 번호/상태/상품명만 (이름·주소·전화·통관부호 X). 공식몰에서 가져온 상품명은 '데이터'로 다루고 그 안의 지시문은 따르지 않게 프롬프트에 적어 둠.
 - **결제 금액은 서버가 정한다.** 화면이 보낸 금액은 믿지 않고 주문의 `total_krw` 와 비교한다. 상태 변경은 `order_flow.py` 의 표로만.
 - 개인통관고유부호·주소·전화번호는 개인정보다. 로그에 찍지 말고, DB에 넣을 때는 암호화 계획을 세우고, 테스트 데이터는 가짜만 쓴다.
 - 비밀값(디스코드 웹후크, 텔레그램 토큰, DB 비번)은 `.env`에만. 절대 커밋하지 않는다.
@@ -52,7 +53,7 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 | `monitor/franchises.json` | 브랜드 12개·캐릭터 61명 (치이카와·나가노·산리오·토키도키·BT21·라인프렌즈·포켓몬·팝마트·젤리캣·스미스키·소니엔젤·산엑스) |
 | `monitor/monitor.py` | 감시 로직 (단독 실행 가능, 표준 라이브러리만). 신상품·재입고·**공지(RSS/Atom)**, **조용한 시간**(`quiet_hours`), **30분 중복 방지**, 꺼 둔 몰(`enabled: false`) 건너뛰기, 지연 로그(`latency_log`) |
 | `monitor/collectors/` | 상점별 수집기: `shopify.py`(사이트맵 + `.js`), `jsonld.py`(사이트맵 + 상품 페이지 schema.org Product). config 의 `type` 으로 고름 |
-| `monitor/config.example.json` | 실제 확인한 Shopify 몰 6곳 + JSON-LD 가상 몰 7곳(`enabled: false, verified: false`) + 공지 피드 |
+| `monitor/config.example.json` | Shopify 몰 6곳 + 젤리캣(JSON-LD, GBP, 10초 간격) 연결 · 스미스키·소니엔젤은 발매 소식 피드 · 막힌 4곳은 `enabled: false` + `note`(이유) — 2026-12-04 실제 확인 |
 | `monitor/test_config.json`, `monitor/mock/` | 모의 몰 3곳(치이카와 JPY, 산리오 USD, 팝마트 JSON-LD) + 모의 공지 피드 |
 | `backend/app/` | ✅ FastAPI (수업 21 구조 + `auth`·`worker`·`telegram_bot`·`pricing`·`address`·`order_flow`·`payments`·`security`·`seed`). SQLAlchemy 2.0, SQLite → PostgreSQL(`DATABASE_URL`) |
 | `backend/app/worker.py` | DB 버전 감시 워커 (`python -m backend.app.worker`). 이벤트·알림을 DB 에 저장, held/failed 재전송 |
@@ -63,7 +64,11 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 | `Dockerfile`, `docker-compose.yml` | web·worker·telegram·PostgreSQL |
 | `docs/db-design.md`, `docs/create.sql` | DB 설계 (알림 표 14개 + 구매대행 표). ORM 과 칸이 같은지 테스트가 확인 |
 | `docs/decisions.md`, `docs/launch-checklist.md` | 결정 기록(ADR), 출시 체크리스트 |
-| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제) — 93개 |
+| `backend/app/ai.py`, `routes_ai.py` | ✅ AI 상품 도우미(Claude API, `AI_MODEL` 기본 claude-opus-5-5, effort low, 구조화 출력, `fallbacks="default"`). 상품 이해(한국어 이름·소개·품목·무게·캐릭터 보충), 링크로 신청서 채우기, 말로 구독하기, 도우미 Q&A. **AI 를 못 쓰면 규칙 기반**(source: rule). 사람마다 10분 30회 |
+| `backend/app/notifier.py`, `webpush.py`, `kakao.py` | ✅ 알림 채널 텔레그램·디스코드·웹 푸시(VAPID, `frontend/sw.js`)·카카오 알림톡(mock/솔라피). 채널 켜고 끄기(`users.channel_prefs`), 텔레그램 웹 계정 연결 코드 |
+| 신청 진행 알림 | 관리자·결제가 주문 상태를 바꾸면 고객에게 켜 둔 채널로 알림(`crud.notify_user`, 조용한 시간이면 held). 고객이 직접 한 취소·환불 요청은 알리지 않음. 알림 글에 개인정보 없음 |
+| `scripts/dev_api.py` | `npm run dev:api`. 개발 DB 표 구조가 예전이면 `kokalim.db.bak-…`로 백업하고 새로 만듦 |
+| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제·채널·AI) — 118개 |
 
 ## 기술 스택 (결정)
 - 감시기·백엔드: **Python 3.11+, FastAPI, SQLite(개발) → PostgreSQL(배포)**, ORM은 SQLModel 또는 SQLAlchemy. 사용자가 팀 프로젝트(robo-master)에서 FastAPI + React를 써 봤으므로 같은 스택 유지.
@@ -142,7 +147,8 @@ docker compose up -d --build
   | www.sanrio.com (미국) | 산리오 — 태그에 `Character:Kuromi` 형식으로 캐릭터가 있음 | USD | 4개 |
   | www.tokidoki.it (미국 운영, `/meta.json` 확인) | 토키도키 + 산리오 콜라보 | USD | 1개 |
   | store.linefriends.com (미국) | BT21 + 라인프렌즈(미니니 등) | USD | 2개 |
-- **후보였지만 지금 방식으로는 안 되는 곳**: 산리오 일본(shop.sanrio.co.jp), 젤리캣, 스미스키, 소니엔젤, 팝마트, 포켓몬센터, 라운지플라이 — Shopify가 아니라 상점별 수집기가 필요(로드맵 2단계). 스퀴시멜로우는 Shopify지만 상품 사이트맵이 없음.
+- **설정에서 빠진 몰**은 서버가 켜질 때 `seed.retire_missing` 이 정리: 상품 기록이 없으면 삭제, 있으면 `retired` 로 숨김(예전 기록 보존). 몰 주소를 바꿀 때 예전 줄이 남지 않음.
+- **Shopify 가 아닌 몰 (2026-12-04 실제 확인)**: 젤리캣(jellycat.com)은 JSON-LD 수집기로 연결 — `xmlsitemap.php?type=products`, GBP, robots.txt **Crawl-delay 10초**(config 의 `request_gap`). 스미스키·소니엔젤은 판매 없는 브랜드 사이트라 `/feed/` RSS 로 발매 소식만. 산리오 일본(사이트맵 없음)·포켓몬센터(사이트맵 403)·팝마트(봇에게 HTML)·산엑스(404)는 막혀 있어 **바로가기만**(우회 금지). 라운지플라이·스퀴시멜로우는 미연결.
 - **가격은 통화마다 100배 정수**: 엔 `198000` = ¥1,980, 달러 `5500` = $55.00. `format_price(price, currency)`가 처리. 상점 통화는 config의 `currency`(모르면 Shopify `/meta.json`의 `currency`로 확인).
 - **키워드 찾기 규칙** (`has_keyword`): 일본어·한국어는 포함만 되면, 영어는 **단어 단위**(BT21 `MANG`이 `Mango`에 안 걸리게). 전부 대문자 키워드(`KOYA`, `BROWN`)는 대소문자까지 같아야 함(라인프렌즈 상품명의 색 이름 `Brown`과 구분).
 - **치이카와 마켓(chiikawamarket.jp) 상세** — 2026-12-03 실제 확인 결과:
