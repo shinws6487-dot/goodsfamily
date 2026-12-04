@@ -1,4 +1,4 @@
--- 콕알림 물리 모델 (1단계: 알림 서비스) — docs/db-design.md 의 "4. 물리적 모델링" 을 SQL 로 옮긴 것
+-- 콕알림 물리 모델 (1단계: 알림 서비스, 전 세계 여러 공식몰·여러 브랜드) — docs/db-design.md 의 "4. 물리적 모델링" 을 SQL 로 옮긴 것
 -- 개발용 SQLite 기준. 배포 때 PostgreSQL 로 옮기면 AUTOINCREMENT → GENERATED ALWAYS AS IDENTITY 등 몇 곳만 바꿈.
 --
 -- 실행 예 (PowerShell, 프로젝트 폴더에서):
@@ -13,22 +13,42 @@ CREATE TABLE users (
     nickname         VARCHAR(30)  NOT NULL,
     telegram_chat_id VARCHAR(30)  UNIQUE,                    -- 텔레그램 봇이 알려 주는 대화방 번호
     discord_webhook  VARCHAR(300),                           -- 비밀값: 배포 전에 암호화 저장으로 바꿀 것
+    quiet_start      SMALLINT,                               -- 조용한 시간 시작(시). 예: 0
+    quiet_end        SMALLINT,                               -- 조용한 시간 끝(시). 예: 7 → 0시~7시 알림은 모았다가 7시에
     created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP   -- 자동 날짜 도장
 );
 
--- 캐릭터 사전 (monitor.py 의 CHARACTERS 와 같은 내용)
+-- 브랜드(작품): 치이카와, 산리오, BT21 … (monitor/franchises.json 과 같은 내용)
+CREATE TABLE franchises (
+    code    VARCHAR(20) PRIMARY KEY,                         -- 예: sanrio
+    name_ko VARCHAR(30) NOT NULL                             -- 예: 산리오
+);
+
+-- 캐릭터: 브랜드 + 코드 둘이 짝으로 하나를 가리킴 (다른 브랜드에 같은 코드가 있어도 OK)
 CREATE TABLE characters (
-    code    VARCHAR(20) PRIMARY KEY,                         -- 예: usagi
-    name_ko VARCHAR(20) NOT NULL,                            -- 예: 우사기
-    name_ja VARCHAR(20) NOT NULL                             -- 예: うさぎ (상품명에서 찾을 글자)
+    franchise_code VARCHAR(20) NOT NULL REFERENCES franchises(code),
+    code           VARCHAR(30) NOT NULL,                     -- 예: kuromi
+    name_ko        VARCHAR(30) NOT NULL,                     -- 예: 쿠로미
+    name_original  VARCHAR(50) NOT NULL,                     -- 예: Kuromi (상품명에서 찾을 대표 글자)
+    color          CHAR(7)     NOT NULL,                     -- 화면의 색 동그라미 (공식 그림 대신)
+    PRIMARY KEY (franchise_code, code)
 );
 
 -- 공식몰
 CREATE TABLE stores (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     name     VARCHAR(50)  NOT NULL,
-    base_url VARCHAR(200) NOT NULL UNIQUE,                   -- 예: https://chiikawamarket.jp
-    platform VARCHAR(20)  NOT NULL DEFAULT 'shopify'
+    base_url VARCHAR(200) NOT NULL UNIQUE,                   -- 예: https://www.sanrio.com
+    currency CHAR(3)      NOT NULL DEFAULT 'JPY',            -- 가격 통화 (JPY, USD …)
+    platform VARCHAR(20)  NOT NULL DEFAULT 'shopify',        -- 수집기 종류: shopify / jsonld (monitor/collectors/)
+    enabled  BOOLEAN      NOT NULL DEFAULT 1                 -- 0 이면 감시하지 않음 (확인 전인 몰)
+);
+
+-- 상점 ↔ 브랜드 (N:N): 어느 공식몰이 어느 브랜드를 파는지. 예: 토키도키 몰 = 토키도키 + 산리오 콜라보
+CREATE TABLE store_franchises (
+    store_id       INTEGER     NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+    franchise_code VARCHAR(20) NOT NULL REFERENCES franchises(code),
+    PRIMARY KEY (store_id, franchise_code)
 );
 
 -- 상품: 사이트맵에서 처음 봤거나, 사용자가 찜하면서 생김 (찜할 때는 handle 만 알고 제목은 나중에 채움)
@@ -50,7 +70,7 @@ CREATE TABLE variants (
     product_id      INTEGER      NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     shop_variant_id BIGINT       NOT NULL UNIQUE,            -- 장바구니 링크 /cart/{이 번호}:1 에 쓰임
     title           VARCHAR(100),                            -- 예: M, L, Default Title
-    price_yen       INTEGER,                                 -- 엔 단위 (.js 의 100배 정수를 나눠서 저장)
+    price_minor     INTEGER,                                 -- .js 가격 그대로(100배 정수). ¥1,980 → 198000, $55.00 → 5500. 통화는 stores.currency
     available       BOOLEAN      NOT NULL,
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -58,16 +78,28 @@ CREATE TABLE variants (
 -- 상품 ↔ 캐릭터 (N:N 을 풀어 주는 가운데 표). 상품 하나에 캐릭터 여럿이 나올 수 있음
 CREATE TABLE product_characters (
     product_id     INTEGER     NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    character_code VARCHAR(20) NOT NULL REFERENCES characters(code),
-    PRIMARY KEY (product_id, character_code)
+    franchise_code VARCHAR(20) NOT NULL,
+    character_code VARCHAR(30) NOT NULL,
+    PRIMARY KEY (product_id, franchise_code, character_code),
+    FOREIGN KEY (franchise_code, character_code) REFERENCES characters(franchise_code, code)
 );
 
 -- 캐릭터 구독 (사용자 ↔ 캐릭터, N:N) → 신상품 알림
 CREATE TABLE subscriptions (
     user_id        INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    character_code VARCHAR(20) NOT NULL REFERENCES characters(code),
+    franchise_code VARCHAR(20) NOT NULL,
+    character_code VARCHAR(30) NOT NULL,
     created_at     TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (user_id, character_code)
+    PRIMARY KEY (user_id, franchise_code, character_code),
+    FOREIGN KEY (franchise_code, character_code) REFERENCES characters(franchise_code, code)
+);
+
+-- 브랜드 전체 구독 (사용자 ↔ 브랜드, N:N) → 그 브랜드 신상품 전부 (설정의 'sanrio:*')
+CREATE TABLE brand_subscriptions (
+    user_id        INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    franchise_code VARCHAR(20) NOT NULL REFERENCES franchises(code),
+    created_at     TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, franchise_code)
 );
 
 -- 찜 (사용자 ↔ 상품, N:N) → 재입고 알림
@@ -94,24 +126,133 @@ CREATE TABLE notifications (
     user_id    INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     channel    VARCHAR(10) NOT NULL CHECK (channel IN ('console', 'discord', 'telegram')),
     status     VARCHAR(10) NOT NULL DEFAULT 'pending'
-               CHECK (status IN ('pending', 'sent', 'failed', 'expired')),
+               CHECK (status IN ('pending', 'held', 'sent', 'failed', 'expired')),   -- held = 조용한 시간이라 미룸
     created_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     sent_at    TIMESTAMP,                                    -- 보낸 시각 (detected_at 과의 차이 = 알림 지연)
     UNIQUE (event_id, user_id, channel)                      -- 같은 알림을 두 번 보내지 않게
 );
 
+-- 공식 공지: 공식몰 블로그 RSS/Atom 의 새 글 (예약·추첨 안내). 상품이 아니라서 stock_events 와 따로
+CREATE TABLE announcements (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed_name      VARCHAR(50)  NOT NULL,                    -- 예: 치이카와 마켓 공지
+    guid           VARCHAR(300) NOT NULL UNIQUE,             -- 피드의 글 번호 (같은 글은 한 번만)
+    franchise_code VARCHAR(20)  REFERENCES franchises(code),
+    title          VARCHAR(300) NOT NULL,
+    url            VARCHAR(500),
+    detected_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX idx_stock_events_detected ON stock_events (detected_at);
 CREATE INDEX idx_notifications_status  ON notifications (status);
 
--- 기본 데이터
-INSERT INTO characters (code, name_ko, name_ja) VALUES
-    ('chiikawa',  '치이카와', 'ちいかわ'),
-    ('hachiware', '하치와레', 'ハチワレ'),
-    ('usagi',     '우사기',   'うさぎ'),
-    ('momonga',   '모몽가',   'モモンガ'),
-    ('kurimanju', '쿠리만쥬', 'くりまんじゅう'),
-    ('rakko',     '랏코',     'ラッコ'),
-    ('shisa',     '시사',     'シーサー'),
-    ('furuhonya', '후루혼야', '古本屋');
+-- 기본 데이터 (monitor/franchises.json, monitor/config.example.json 에서 만든 것 — 둘을 고치면 여기도 같이)
+INSERT INTO franchises (code, name_ko) VALUES
+    ('chiikawa', '치이카와'),
+    ('nagano', '나가노 캐릭터즈'),
+    ('sanrio', '산리오'),
+    ('tokidoki', '토키도키'),
+    ('bt21', 'BT21'),
+    ('linefriends', '라인프렌즈'),
+    ('pokemon', '포켓몬'),
+    ('popmart', '팝마트'),
+    ('jellycat', '젤리캣'),
+    ('smiski', '스미스키'),
+    ('sonnyangel', '소니엔젤'),
+    ('sanx', '산엑스');
 
-INSERT INTO stores (name, base_url) VALUES ('치이카와 마켓', 'https://chiikawamarket.jp');
+INSERT INTO characters (franchise_code, code, name_ko, name_original, color) VALUES
+    ('chiikawa', 'chiikawa', '치이카와', 'ちいかわ', '#fff1f4'),
+    ('chiikawa', 'hachiware', '하치와레', 'ハチワレ', '#cfe6fb'),
+    ('chiikawa', 'usagi', '우사기', 'うさぎ', '#fff0b8'),
+    ('chiikawa', 'momonga', '모몽가', 'モモンガ', '#e6defa'),
+    ('chiikawa', 'kurimanju', '쿠리만쥬', 'くりまんじゅう', '#f1d9bd'),
+    ('chiikawa', 'rakko', '랏코', 'ラッコ', '#dfe5ea'),
+    ('chiikawa', 'shisa', '시사', 'シーサー', '#ffd8b8'),
+    ('chiikawa', 'furuhonya', '후루혼야', '古本屋', '#d6eed2'),
+    ('nagano', 'kuma', '농담곰', 'くま', '#f4f1ec'),
+    ('nagano', 'pug', '퍼그', 'パグ', '#f0dcc2'),
+    ('nagano', 'azarashi', '물범', 'アザラシ', '#e3ecf3'),
+    ('nagano', 'mogura', '두더지 고로케', 'もぐら', '#ead9c9'),
+    ('nagano', 'chupacabra', '추파카브라', 'チュパカブラ', '#dff0e1'),
+    ('sanrio', 'hello_kitty', '헬로키티', 'Hello Kitty', '#ffd6e0'),
+    ('sanrio', 'my_melody', '마이멜로디', 'My Melody', '#ffe0ec'),
+    ('sanrio', 'kuromi', '쿠로미', 'Kuromi', '#e2d7f5'),
+    ('sanrio', 'cinnamoroll', '시나모롤', 'Cinnamoroll', '#d9efff'),
+    ('sanrio', 'pompompurin', '폼폼푸린', 'Pompompurin', '#fff1b8'),
+    ('sanrio', 'pochacco', '포차코', 'Pochacco', '#e8f4ff'),
+    ('sanrio', 'keroppi', '케로피', 'Keroppi', '#d8f2d0'),
+    ('sanrio', 'badtz_maru', '배드바츠마루', 'Badtz-Maru', '#e5e5ea'),
+    ('sanrio', 'little_twin_stars', '키키라라', 'Little Twin Stars', '#fde3f6'),
+    ('sanrio', 'gudetama', '구데타마', 'Gudetama', '#fff4c7'),
+    ('tokidoki', 'unicorno', '유니코르노', 'Unicorno', '#fbe3ff'),
+    ('tokidoki', 'mermicorno', '메르미코르노', 'Mermicorno', '#d8f4f4'),
+    ('tokidoki', 'donutella', '도넛텔라', 'Donutella', '#ffdfe8'),
+    ('tokidoki', 'bambino', '밤비노', 'Bambino', '#e9f0d6'),
+    ('bt21', 'koya', '코야', 'KOYA', '#dbe4ff'),
+    ('bt21', 'rj', '알제이', 'RJ', '#fff6ea'),
+    ('bt21', 'shooky', '슈키', 'SHOOKY', '#f3e2cf'),
+    ('bt21', 'mang', '망', 'MANG', '#e9e0f7'),
+    ('bt21', 'chimmy', '치미', 'CHIMMY', '#fff3c4'),
+    ('bt21', 'tata', '타타', 'TATA', '#ffd9de'),
+    ('bt21', 'cooky', '쿠키', 'COOKY', '#ffe1ef'),
+    ('bt21', 'van', '반', 'VAN', '#e4e7ec'),
+    ('linefriends', 'brown', '브라운', 'BROWN', '#ecd9c6'),
+    ('linefriends', 'cony', '코니', 'CONY', '#fafafa'),
+    ('linefriends', 'sally', '샐리', 'SALLY', '#fff4b0'),
+    ('linefriends', 'minini', '미니니', 'minini', '#ffe6f0'),
+    ('pokemon', 'pikachu', '피카츄', 'ピカチュウ', '#fff3a8'),
+    ('pokemon', 'eevee', '이브이', 'イーブイ', '#f1dcc0'),
+    ('pokemon', 'snorlax', '잠만보', 'カビゴン', '#d7e6ea'),
+    ('pokemon', 'psyduck', '고라파덕', 'コダック', '#fff0b0'),
+    ('pokemon', 'gengar', '팬텀', 'ゲンガー', '#e2d6f2'),
+    ('pokemon', 'mimikyu', '따라큐', 'ミミッキュ', '#fbf0cf'),
+    ('popmart', 'labubu', '라부부', 'Labubu', '#f6dccf'),
+    ('popmart', 'skullpanda', '스컬판다', 'Skullpanda', '#e4e4ec'),
+    ('popmart', 'crybaby', '크라이베이비', 'Crybaby', '#ffdbe6'),
+    ('popmart', 'hirono', '히로노', 'Hirono', '#e6e1d8'),
+    ('popmart', 'molly', '몰리', 'Molly', '#fde1d6'),
+    ('popmart', 'dimoo', '디무', 'Dimoo', '#dbeafb'),
+    ('jellycat', 'bunny', '버니', 'Bunny', '#f3e6da'),
+    ('jellycat', 'bartholomew', '바솔로뮤 베어', 'Bartholomew', '#ead3b8'),
+    ('jellycat', 'amuseable', '어뮤저블', 'Amuseable', '#fff0d0'),
+    ('smiski', 'smiski', '스미스키', 'Smiski', '#e3f5d4'),
+    ('sonnyangel', 'sonny_angel', '소니엔젤', 'Sonny Angel', '#ffe7d6'),
+    ('sonnyangel', 'hipper', '히퍼', 'Hipper', '#e0eefc'),
+    ('sanx', 'rilakkuma', '리락쿠마', 'リラックマ', '#f1d9b5'),
+    ('sanx', 'korilakkuma', '코리락쿠마', 'コリラックマ', '#fdf6f0'),
+    ('sanx', 'kiiroitori', '키이로이토리', 'キイロイトリ', '#fff3a0'),
+    ('sanx', 'sumikko', '스밋코구라시', 'すみっコぐらし', '#e8f2e0');
+
+-- enabled = 0 인 몰은 JSON-LD 수집기용 가상 설정 (실제 사이트 확인 전)
+INSERT INTO stores (name, base_url, currency, platform, enabled) VALUES
+    ('치이카와 마켓', 'https://chiikawamarket.jp', 'JPY', 'shopify', 1),
+    ('나가노 마켓', 'https://nagano-market.jp', 'JPY', 'shopify', 1),
+    ('치이카와 모구모구 혼포', 'https://chiikawamogumogu.shop', 'JPY', 'shopify', 1),
+    ('산리오 미국', 'https://www.sanrio.com', 'USD', 'shopify', 1),
+    ('토키도키', 'https://www.tokidoki.it', 'USD', 'shopify', 1),
+    ('라인프렌즈 미국', 'https://store.linefriends.com', 'USD', 'shopify', 1),
+    ('산리오 일본', 'https://shop.sanrio.co.jp', 'JPY', 'jsonld', 0),
+    ('포켓몬센터 온라인', 'https://www.pokemoncenter-online.com', 'JPY', 'jsonld', 0),
+    ('팝마트 미국', 'https://www.popmart.com', 'USD', 'jsonld', 0),
+    ('젤리캣 미국', 'https://www.jellycat.com', 'USD', 'jsonld', 0),
+    ('스미스키', 'https://www.smiski.com', 'USD', 'jsonld', 0),
+    ('소니엔젤', 'https://www.sonnyangel.com', 'JPY', 'jsonld', 0),
+    ('산엑스 넷숍', 'https://www.san-x.co.jp', 'JPY', 'jsonld', 0);
+
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'chiikawa' FROM stores WHERE base_url = 'https://chiikawamarket.jp';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'nagano' FROM stores WHERE base_url = 'https://nagano-market.jp';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'chiikawa' FROM stores WHERE base_url = 'https://nagano-market.jp';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'chiikawa' FROM stores WHERE base_url = 'https://chiikawamogumogu.shop';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sanrio' FROM stores WHERE base_url = 'https://www.sanrio.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'tokidoki' FROM stores WHERE base_url = 'https://www.tokidoki.it';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sanrio' FROM stores WHERE base_url = 'https://www.tokidoki.it';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'bt21' FROM stores WHERE base_url = 'https://store.linefriends.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'linefriends' FROM stores WHERE base_url = 'https://store.linefriends.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sanrio' FROM stores WHERE base_url = 'https://shop.sanrio.co.jp';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'pokemon' FROM stores WHERE base_url = 'https://www.pokemoncenter-online.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'popmart' FROM stores WHERE base_url = 'https://www.popmart.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'jellycat' FROM stores WHERE base_url = 'https://www.jellycat.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'smiski' FROM stores WHERE base_url = 'https://www.smiski.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sonnyangel' FROM stores WHERE base_url = 'https://www.sonnyangel.com';
+INSERT INTO store_franchises (store_id, franchise_code) SELECT id, 'sanx' FROM stores WHERE base_url = 'https://www.san-x.co.jp';

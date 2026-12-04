@@ -10,3 +10,6 @@ __pycache__/
 .venv/
 *.db
 .DS_Store
+# 백엔드 실행 중 생기는 것
+uploads/
+monitor/latency.csv
