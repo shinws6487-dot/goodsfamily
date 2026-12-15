@@ -228,7 +228,7 @@ class Telegram(unittest.TestCase):
         self.db.close()
 
     def msg(self, text, chat=555):
-        return {"message": {"chat": {"id": chat}, "from": {"first_name": "토끼"}, "text": text}}
+        return {"message": {"chat": {"id": chat, "type": "private"}, "from": {"first_name": "토끼"}, "text": text}}
 
     def test_가입_구독_찜(self):
         chat, text, _ = telegram_bot.handle_update(self.db, self.msg("/start"))
@@ -236,7 +236,7 @@ class Telegram(unittest.TestCase):
         self.assertIn("/brands", text)
         _, _, buttons = telegram_bot.handle_update(self.db, self.msg("/brands"))
         self.assertIn({"text": "산리오", "callback_data": "b:sanrio"}, [r[0] for r in buttons["inline_keyboard"]])
-        cb = {"callback_query": {"message": {"chat": {"id": 555}}, "from": {"first_name": "토끼"},
+        cb = {"callback_query": {"message": {"chat": {"id": 555, "type": "private"}}, "from": {"first_name": "토끼"},
                                  "data": "s:sanrio:kuromi"}}
         _, text, buttons = telegram_bot.handle_update(self.db, cb)
         self.assertIn("구독했어요", text)
@@ -527,8 +527,8 @@ class Channels(unittest.TestCase):
         h = login("텔레연결")
         r = client.post("/api/me/telegram/link", headers=h).json()
         self.assertTrue(r["url"].startswith("https://t.me/kokalim_test_bot?start="))
-        msg = lambda chat, text: {"message": {"chat": {"id": chat}, "from": {}, "text": text}}
-        tap = lambda chat, data: {"callback_query": {"message": {"chat": {"id": chat}}, "from": {}, "data": data}}
+        msg = lambda chat, text: {"message": {"chat": {"id": chat, "type": "private"}, "from": {}, "text": text}}
+        tap = lambda chat, data: {"callback_query": {"message": {"chat": {"id": chat, "type": "private"}}, "from": {}, "data": data}}
         with SessionLocal() as db:
             _, text, buttons = telegram_bot.handle_update(db, msg(777, f"/start {r['code']}"))
             self.assertIn("'텔레연결' 에 이 대화방을 연결할까요?", text)      # 바로 연결하지 않고 확인부터
@@ -545,14 +545,14 @@ class Channels(unittest.TestCase):
 
     def test_다른_계정에_묶인_대화방은_알려_주고_확인(self):
         first, second = login("먼저연결"), login("나중연결")
-        tap = lambda code: {"callback_query": {"message": {"chat": {"id": 880}}, "from": {}, "data": f"link:{code}"}}
+        tap = lambda code: {"callback_query": {"message": {"chat": {"id": 880, "type": "private"}}, "from": {}, "data": f"link:{code}"}}
         with SessionLocal() as db:
             telegram_bot.handle_update(db, tap(client.post("/api/me/telegram/link", headers=first).json()["code"]))
             code = client.post("/api/me/telegram/link", headers=second).json()["code"]
-            _, text, _ = telegram_bot.handle_update(db, {"message": {"chat": {"id": 880}, "from": {},
+            _, text, _ = telegram_bot.handle_update(db, {"message": {"chat": {"id": 880, "type": "private"}, "from": {},
                                                                      "text": f"/start {code}"}})
             self.assertIn("지금은 '먼저연결' 계정에 연결되어 있어요", text)
-            _, no, _ = telegram_bot.handle_update(db, {"callback_query": {"message": {"chat": {"id": 880}},
+            _, no, _ = telegram_bot.handle_update(db, {"callback_query": {"message": {"chat": {"id": 880, "type": "private"}},
                                                                           "from": {}, "data": "nolink"}})
             self.assertIn("연결하지 않았어요", no)
             self.assertEqual(crud.chat_owner(db, 880).nickname, "먼저연결")   # 취소하면 그대로
@@ -931,6 +931,18 @@ class CalendarAndInbox(unittest.TestCase):
         self.assertEqual(client.delete("/api/me", headers=h).status_code, 204)
         with SessionLocal() as db:
             self.assertEqual(db.get(User, user_id).collection, [])
+
+    def test_텔레그램_단체방에서는_계정을_못_건드림(self):
+        with SessionLocal() as db:
+            user = telegram_bot.get_user(db, -903, "예전 단체방")                   # 예전에 단체방으로 만들어진 계정
+            for kind in ("group", "supergroup", None):
+                chat = {"id": -903, "type": kind}
+                tap = {"callback_query": {"message": {"chat": chat}, "from": {}, "data": f"del:{user.id}"}}
+                self.assertEqual(telegram_bot.handle_update(db, tap)[1], telegram_bot.PRIVATE_ONLY)
+                say = lambda text: telegram_bot.handle_update(db, {"message": {"chat": chat, "from": {}, "text": text}})
+                self.assertEqual(say("/delete")[1:], (telegram_bot.PRIVATE_ONLY, None))
+                self.assertIsNone(say("안녕"))
+            self.assertIsNotNone(crud.chat_owner(db, -903))
 
     def test_텔레그램_탈퇴는_버튼으로_확인(self):
         with SessionLocal() as db:

@@ -151,15 +151,23 @@ def handle_callback(db, chat_id, name, data):
     return HELP, None
 
 
+PRIVATE_ONLY = "콕알림은 1:1 대화에서만 쓸 수 있어요. 저에게 직접 말을 걸어 주세요 💗"
+
+
 def handle_update(db, update):
-    """텔레그램이 준 update 하나 → (chat_id, 답장, 버튼) 또는 None"""
+    """텔레그램이 준 update 하나 → (chat_id, 답장, 버튼) 또는 None.
+    계정을 대화방 번호로 알아보므로 단체방은 받지 않음 (방 사람 누구나 남의 계정을 바꾸거나 탈퇴시킬 수 있어서)"""
     if "message" in update:
         m = update["message"]
-        chat = m["chat"]["id"]
-        return chat, *handle_text(db, chat, m["from"].get("first_name", ""), m.get("text", ""))
+        chat, text = m["chat"]["id"], m.get("text", "")
+        if m["chat"].get("type") != "private":
+            return (chat, PRIVATE_ONLY, None) if text.startswith("/") else None      # 단체방의 잡담에는 답하지 않음
+        return chat, *handle_text(db, chat, m["from"].get("first_name", ""), text)
     if "callback_query" in update:
         q = update["callback_query"]
         chat = q["message"]["chat"]["id"]
+        if q["message"]["chat"].get("type") != "private":
+            return chat, PRIVATE_ONLY, None
         return chat, *handle_callback(db, chat, q["from"].get("first_name", ""), q.get("data", ""))
     return None
 

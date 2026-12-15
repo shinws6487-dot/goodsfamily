@@ -57,7 +57,7 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 | `monitor/test_config.json`, `monitor/mock/` | 모의 몰 3곳(치이카와 JPY, 산리오 USD, 팝마트 JSON-LD) + 모의 공지 피드 |
 | `backend/app/` | ✅ FastAPI (수업 21 구조 + `auth`·`worker`·`telegram_bot`·`pricing`·`address`·`order_flow`·`payments`·`security`·`seed`). SQLAlchemy 2.0, SQLite → PostgreSQL(`DATABASE_URL`) |
 | `backend/app/worker.py` | DB 버전 감시 워커 (`python -m backend.app.worker`). 이벤트·알림을 DB 에 저장, held/failed 재전송 |
-| `backend/app/telegram_bot.py` | 텔레그램 봇 (긴 폴링). `/start`·`/brands`(버튼)·`/list`·`/quiet`·`/today`·`/delete`·상품 주소 → 찜 |
+| `backend/app/telegram_bot.py` | 텔레그램 봇 (긴 폴링). `/start`·`/brands`(버튼)·`/list`·`/quiet`·`/today`·`/delete`·상품 주소 → 찜. **1:1 대화만** 받음(단체방은 방 번호를 모두가 같이 써서 남의 계정을 건드릴 수 있음) |
 | `frontend/prototype.html` | 고객 화면 (핑크). 서버에서 열면 API 연결(로그인·구독·찜·피드·견적·신청·가상 결제), 파일로 열면 예시 데이터 |
 | `frontend/admin.html` | 관리자 화면 `/admin` (신청 목록·상태 변경·송장·검수 사진·알림 지표) |
 | `frontend/terms.html`, `privacy.html` | 약관·개인정보처리방침 초안 (`/legal/terms`, `/legal/privacy`) |
@@ -75,7 +75,7 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 | 내 컬렉션 | `collection_items` — 소장 굿즈와 쓴 돈. 로그인 전에는 일정·컬렉션을 브라우저(localStorage)에만 저장 |
 | PWA | `frontend/manifest.webmanifest` + `frontend/icons/`(`scripts/make_icons.py`, '콕' 글자만). 아이폰은 홈 화면에 추가해야 웹 푸시 |
 | `scripts/dev_api.py` | `npm run dev:api`. 개발 DB 표 구조가 예전이면 `kokalim.db.bak-…`로 백업하고 새로 만듦 |
-| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제·채널·AI·탈퇴·PWA·가격·캘린더·알림함·컬렉션) — 133개. PR 마다 GitHub Actions(`.github/workflows/test.yml`)가 자동 실행 |
+| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제·채널·AI·탈퇴·PWA·가격·캘린더·알림함·컬렉션) — 134개. PR 마다 GitHub Actions(`.github/workflows/test.yml`)가 자동 실행 |
 
 ## 기술 스택 (결정)
 - 감시기·백엔드: **Python 3.11+, FastAPI, SQLite(개발) → PostgreSQL(배포)**, ORM은 SQLModel 또는 SQLAlchemy. 사용자가 팀 프로젝트(robo-master)에서 FastAPI + React를 써 봤으므로 같은 스택 유지.
