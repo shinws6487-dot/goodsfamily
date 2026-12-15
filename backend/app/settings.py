@@ -4,9 +4,12 @@
 """
 import os
 from dataclasses import dataclass, field
+from datetime import timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]          # 프로젝트 폴더 (goodsfamily/)
+# 조용한 시간·오늘 날짜는 항상 한국 시간으로. 서버 컴퓨터의 시간대를 믿으면 Docker(UTC)에서 9시간 어긋남
+KST = timezone(timedelta(hours=9))
 
 
 def load_env(path=ROOT / ".env"):

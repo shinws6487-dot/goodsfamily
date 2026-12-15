@@ -1,5 +1,8 @@
 """API 주소 — 입고 알림 (수업 21: routes.py). 브라우저에서 /docs 를 열면 직접 시험해 볼 수 있습니다."""
-from fastapi import APIRouter, Depends, HTTPException
+import calendar
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
@@ -8,9 +11,10 @@ from sqlalchemy.orm import Session
 from . import crud, notifier, webpush
 from .auth import current_user, user_out
 from .database import get_db
-from .models import Announcement, User, Watch
-from .schemas import (AnnouncementOut, ChannelPrefsIn, EventOut, FranchiseOut, KakaoIn, PushSubIn, StoreOut,
-                      SubscriptionIn, UserOut, UserUpdate, WatchIn, WatchOut)
+from .models import Announcement, CalendarMemo, CollectionItem, User, Watch
+from .schemas import (AlertPrefsIn, AnnouncementOut, ChannelPrefsIn, CollectionIn, CollectionOut, EventOut,
+                      FranchiseOut, InboxReadIn, KakaoIn, MemoIn, MemoOut, PushSubIn, StoreOut, SubscriptionIn,
+                      UserOut, UserUpdate, WatchIn, WatchOut, WatchUpdate)
 from .settings import settings
 
 router = APIRouter(prefix="/api", tags=["입고 알림"])
@@ -119,6 +123,15 @@ def delete_watch(product_id: int, user: User = Depends(current_user), db: Sessio
         raise HTTPException(404, str(e))
 
 
+@router.patch("/me/watches/{product_id}", response_model=WatchOut, summary="목표 가격 정하기 (null 이면 지움)")
+def update_watch(product_id: int, body: WatchUpdate, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    try:
+        return crud.watch_out(crud.set_target_price(db, user, product_id, body.target_price))
+    except crud.NotFound as e:
+        raise HTTPException(404, str(e))
+
+
 # ──────────────── 입고 소식
 @router.get("/events", response_model=list[EventOut], summary="최근 입고 소식 (신상품·재입고)")
 def events(limit: int = 30, db: Session = Depends(get_db)):
@@ -133,6 +146,91 @@ def my_events(limit: int = 30, user: User = Depends(current_user), db: Session =
 @router.get("/announcements", response_model=list[AnnouncementOut], summary="공식몰 공지 (예약·추첨)")
 def announcements(limit: int = 20, db: Session = Depends(get_db)):
     return db.scalars(select(Announcement).order_by(Announcement.id.desc()).limit(min(limit, 100))).all()
+
+
+@router.get("/trending", summary="많이 구독한 캐릭터 · 많이 찜한 상품 (순서만)")
+def trending(db: Session = Depends(get_db)):
+    return crud.trending(db)
+
+
+# ──────────────── 발매 캘린더 · 내 일정
+@router.get("/calendar", response_model=list[AnnouncementOut], summary="그 달의 발매·접수 일정 (공지 제목에서 찾은 날짜)")
+def release_calendar(year: int = Query(ge=2020, le=2100), month: int = Query(ge=1, le=12),
+                     db: Session = Depends(get_db)):
+    return crud.releases_between(db, date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1]))
+
+
+MAX_ROWS = 1000                                              # 한 사람이 쌓을 수 있는 일정·컬렉션 개수
+
+
+def own_row(db, model, row_id, user):
+    """내 것만 찾아 줌. 남의 것은 '없음'으로 답해 존재도 알리지 않음"""
+    row = db.get(model, row_id)
+    if not row or row.user_id != user.id:
+        raise HTTPException(404, "찾을 수 없어요")
+    return row
+
+
+def add_row(db, rows, row):
+    if len(rows) >= MAX_ROWS:
+        raise HTTPException(400, f"{MAX_ROWS}개까지만 적을 수 있어요")
+    rows.append(row)
+    db.commit()
+    return row
+
+
+@router.get("/me/memos", response_model=list[MemoOut], summary="내 일정")
+def my_memos(user: User = Depends(current_user)):
+    return user.memos
+
+
+@router.post("/me/memos", response_model=MemoOut, status_code=201, summary="내 일정 적기 (전날·당일 아침에 알림)")
+def add_memo(body: MemoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return add_row(db, user.memos, CalendarMemo(**body.model_dump()))
+
+
+@router.delete("/me/memos/{memo_id}", status_code=204, summary="내 일정 지우기")
+def delete_memo(memo_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.delete(own_row(db, CalendarMemo, memo_id, user))
+    db.commit()
+
+
+# ──────────────── 내 컬렉션
+@router.get("/me/collection", response_model=list[CollectionOut], summary="내 컬렉션 (최근에 산 것 먼저)")
+def my_collection(user: User = Depends(current_user)):
+    return user.collection
+
+
+@router.post("/me/collection", response_model=CollectionOut, status_code=201, summary="컬렉션에 추가")
+def add_collection(body: CollectionIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return add_row(db, user.collection, CollectionItem(**body.model_dump()))
+
+
+@router.delete("/me/collection/{item_id}", status_code=204, summary="컬렉션에서 빼기")
+def delete_collection(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.delete(own_row(db, CollectionItem, item_id, user))
+    db.commit()
+
+
+# ──────────────── 알림함 · 알림 종류
+@router.get("/me/inbox", summary="받은 알림 (같은 알림을 여러 채널로 보냈으면 한 줄)")
+def my_inbox(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return crud.inbox(db, user)
+
+
+@router.post("/me/inbox/read", status_code=204, summary="여기까지 읽음")
+def read_inbox(body: InboxReadIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    crud.read_inbox(db, user, body.until)
+
+
+@router.get("/me/alerts", summary="알림 종류별로 받는지")
+def my_alerts(user: User = Depends(current_user)):
+    return crud.alert_prefs(user)
+
+
+@router.patch("/me/alerts", summary="알림 종류 켜고 끄기")
+def set_alerts(body: AlertPrefsIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return crud.set_alert_prefs(db, user, body.model_dump())
 
 
 @router.get("/metrics/latency", summary="알림 지연 (감지 → 발송, 초)")

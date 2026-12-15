@@ -7,6 +7,8 @@
   /brands           브랜드 버튼 → 캐릭터 버튼을 눌러 구독/취소
   /list             내 구독·찜 보기
   /quiet 0 7        밤 0시~7시 알림은 모았다가 7시에 (/quiet off 로 끄기)
+  /today            오늘·내일 발매 일정
+  /delete           회원 탈퇴 (버튼으로 한 번 더 확인)
   상품 주소 보내기   그 상품 찜 (재입고 알림)
 
 '긴 폴링(long polling)': 봇이 텔레그램 서버에 "새 메시지 있어?" 하고 최대 30초 기다리며 묻는 방식.
@@ -22,6 +24,7 @@ from .models import Franchise, User
 
 HELP = ("콕알림이에요 🎀 좋아하는 캐릭터 굿즈가 공식몰에 들어오면 바로 알려 드려요.\n"
         "/brands — 캐릭터 고르기\n/list — 내 구독·찜\n/quiet 0 7 — 밤에는 조용히\n"
+        "/today — 오늘·내일 발매 일정\n/delete — 탈퇴하기\n"
         "상품 주소를 보내면 재입고 알림을 걸어 드려요.")
 
 
@@ -81,6 +84,12 @@ def handle_text(db, chat_id, name, text):
         subs = ", ".join(crud.subscription_keys(user)) or "없음"
         watches = "\n".join(f"· {crud.product_url(w.product)}" for w in user.watches) or "없음"
         return f"구독: {subs}\n찜:\n{watches}", None
+    if text.startswith("/today"):
+        return crud.day_digest(db, user, crud.today_kst()) or "오늘·내일은 구독한 브랜드의 발매 일정이 없어요.", None
+    if text.startswith("/delete"):
+        return (f"콕알림 계정 '{user.nickname}' 을 탈퇴할까요?\n구독·찜·일정·컬렉션·알림 연결이 모두 지워지고 되돌릴 수 없어요.",
+                {"inline_keyboard": [[{"text": "탈퇴하기", "callback_data": f"del:{user.id}"},
+                                      {"text": "취소", "callback_data": "nodel"}]]})
     if text.startswith("/quiet"):
         parts = text.split()[1:]
         if parts == ["off"]:
@@ -113,6 +122,17 @@ def handle_callback(db, chat_id, name, data):
         return f"{user.nickname} 님 계정과 연결했어요 💗 이제 이 대화방으로 알림을 보내 드릴게요.", None
     if data == "nolink":
         return "연결하지 않았어요.", None
+    if data == "nodel":
+        return "탈퇴하지 않았어요 💗", None
+    if data.startswith("del:"):
+        owner = crud.chat_owner(db, chat_id)
+        if not owner or str(owner.id) != data[4:]:        # 예전 버튼을 눌렀는데 그 사이 계정이 바뀐 경우
+            return "이 버튼은 이제 쓸 수 없어요. /delete 를 다시 보내 주세요.", None
+        try:
+            crud.delete_account(db, owner)
+        except crud.Invalid as e:
+            return str(e), None
+        return "탈퇴했어요. 그동안 고마웠어요 💗", None
     user = get_user(db, chat_id, name)
     if data.startswith("b:"):
         return "캐릭터를 눌러 구독하거나 취소하세요.", character_buttons(db, user, data[2:])

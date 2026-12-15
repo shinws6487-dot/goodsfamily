@@ -4,17 +4,18 @@ import hmac
 import json
 import secrets
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import address, notifier, order_flow, pricing
-from .models import (BrandSubscription, Character, Franchise, InspectionPhoto, Notification, Order, OrderItem,
-                     OrderStatusLog, Product, PushSubscription, StockEvent, Store, Subscription, Warehouse,
-                     Watch)
+from .models import (Announcement, BrandSubscription, Character, Franchise, InspectionPhoto, Notification, Order,
+                     OrderItem, OrderStatusLog, PriceHistory, Product, PushSubscription, StockEvent, Store,
+                     Subscription, Variant, Warehouse, Watch)
 from .mon import monitor
 from .security import decrypt, encrypt, make_link_code, mask_customs, mask_phone, read_link_code
+from .settings import KST
 
 
 class NotFound(LookupError):
@@ -150,8 +151,44 @@ def watch_out(watch):
     available = None
     if p.variants:
         available = any(v.available for v in p.variants)
+    priced = [v for v in p.variants if v.price_minor is not None]
+    cheap = min(priced, key=lambda v: v.price_minor, default=None)          # 옵션이 여럿이면 가장 싼 것 기준
+    history = [h for v in p.variants for h in v.price_history]
     return {"product_id": p.id, "store": p.store.name, "handle": p.handle, "url": product_url(p),
-            "title": p.title, "available": available}
+            "title": p.title, "name_ko": p.name_ko, "available": available, "currency": p.store.currency,
+            "price_minor": cheap.price_minor if cheap else None,
+            "lowest_minor": min((h.price_minor for h in history), default=None),
+            "target_minor": watch.target_minor,
+            "prices": [{"price_minor": h.price_minor, "recorded_at": h.recorded_at}
+                       for h in (cheap.price_history[-10:] if cheap else [])]}
+
+
+def set_target_price(db, user, product_id, price):
+    """목표 가격(현지 통화). None 이면 지움 → 값이 내릴 때마다 알림"""
+    row = db.get(Watch, (user.id, product_id))
+    if not row:
+        raise NotFound("찜한 상품이 아니에요")
+    row.target_minor = None if price is None else round(price * 100)
+    db.commit()
+    return row
+
+
+def upsert_variant(db, product, shop_variant_id, title, price_minor, available):
+    """옵션의 재고·가격을 최신으로. 가격이 처음이거나 바뀌었으면 price_history 에 한 줄"""
+    variant = db.scalar(select(Variant).where(Variant.product_id == product.id,
+                                              Variant.shop_variant_id == shop_variant_id))
+    if not variant:
+        variant = Variant(product_id=product.id, shop_variant_id=shop_variant_id, available=available)
+        db.add(variant)
+        db.flush()
+    if price_minor is None:
+        price_minor = variant.price_minor                                   # 이번에 가격을 못 읽었으면 아는 값 유지
+    elif price_minor != variant.price_minor:
+        db.add(PriceHistory(variant_id=variant.id, price_minor=price_minor))
+    variant.title, variant.price_minor, variant.available = title, price_minor, available
+    variant.updated_at = datetime.now(timezone.utc)
+    db.flush()
+    return variant
 
 
 # ════════════════════════════════════════ 입고 소식·지연 측정
@@ -162,7 +199,7 @@ def event_out(ev):
         cart = f"{shop_base(p.store)}/cart/{ev.variant.shop_variant_id}:1"
     return {"id": ev.id, "kind": ev.kind, "store": p.store.name, "currency": p.store.currency, "title": p.title,
             "handle": p.handle, "product_url": product_url(p), "cart_url": cart,
-            "price_minor": ev.variant.price_minor if ev.variant else None,
+            "price_minor": ev.variant.price_minor if ev.variant else None, "old_price_minor": ev.old_price_minor,
             "characters": [f"{c.franchise_code}:{c.character_code}" for c in p.character_links],
             "detected_at": ev.detected_at, "name_ko": p.name_ko, "summary_ko": p.summary_ko, "category": p.category}
 
@@ -177,8 +214,11 @@ def recent_events(db, limit=30, user=None):
     return out[:limit]
 
 
+KIND_KO = {"new": "신상품", "restock": "재입고", "price": "가격인하"}     # DB 의 kind ↔ 감시기의 말
+
+
 def to_monitor_event(e):
-    return {"kind": "신상품" if e["kind"] == "new" else "재입고", "store": e["store"], "handle": e["handle"],
+    return {"kind": KIND_KO[e["kind"]], "store": e["store"], "handle": e["handle"],
             "characters": e["characters"], "franchises": sorted({c.split(":")[0] for c in e["characters"]})}
 
 
@@ -206,6 +246,83 @@ def set_channel_prefs(db, user, changes):
     prefs.update({k: v for k, v in changes.items() if v is not None})
     user.channel_prefs = json.dumps(prefs)
     db.commit()
+
+
+ALERT_KINDS = ("new", "restock", "price", "notice", "release")        # 구매대행 진행 알림은 중요해서 끌 수 없음
+
+
+def alert_prefs(user):
+    saved = json.loads(user.alert_prefs or "{}")
+    return {k: saved.get(k, True) for k in ALERT_KINDS}
+
+
+def set_alert_prefs(db, user, changes):
+    user.alert_prefs = json.dumps(alert_prefs(user) | {k: v for k, v in changes.items() if v is not None})
+    db.commit()
+    return alert_prefs(user)
+
+
+# ════════════════════════════════════════ 알림함 — notifications 표를 화면에서 다시 보기
+INBOX_LIMIT = 300                                                     # 채널별 줄까지 합친 개수
+
+
+def inbox(db, user):
+    """받은 알림 목록(최신 먼저). 같은 알림을 여러 채널로 보냈으면 한 줄로 합침"""
+    rows = db.scalars(select(Notification).where(Notification.user_id == user.id)
+                      .order_by(Notification.id.desc()).limit(INBOX_LIMIT)).all()
+    items = {}
+    for n in rows:
+        key = (n.event_id, n.announcement_id, n.order_id, n.text)
+        if key not in items:
+            kind = n.event.kind if n.event else "notice" if n.announcement_id else "order" if n.order_id else "release"
+            title, _, body = n.text.partition("\n")
+            items[key] = {"id": n.id, "kind": kind, "title": title, "body": body, "link": n.link,
+                          "created_at": n.created_at, "channels": [],
+                          "unread": user.inbox_read_at is None or n.created_at > user.inbox_read_at}
+        items[key]["channels"].append({"label": notifier.LABELS[n.channel], "status": n.status})
+    items = list(items.values())
+    return {"unread": sum(i["unread"] for i in items), "items": items}
+
+
+def read_inbox(db, user, until):
+    """화면이 보여 준 마지막 알림 시각까지 읽음. (지금 시각으로 하면 그 사이 온 알림을 못 보고 지나침)"""
+    if user.inbox_read_at is None or until > user.inbox_read_at:
+        user.inbox_read_at = until
+        db.commit()
+
+
+# ════════════════════════════════════════ 발매 캘린더 · 인기
+def today_kst(now=None):
+    return (now or datetime.now(timezone.utc)).astimezone(KST).date()
+
+
+def releases_between(db, start, end):
+    return db.scalars(select(Announcement).where(Announcement.release_on.between(start, end))
+                      .order_by(Announcement.release_on, Announcement.id)).all()
+
+
+def day_digest(db, user, today):
+    """아침 요약 글: 오늘·내일 발매(구독한 브랜드만)와 내 일정. 없으면 None"""
+    tomorrow = today + timedelta(days=1)
+    brands = {k.split(":")[0] for k in subscription_keys(user)}
+    lines = []
+    for label, day in (("오늘", today), ("내일", tomorrow)):
+        lines += [f"📣 {label} · {a.title}" for a in releases_between(db, day, day) if a.franchise_code in brands]
+        lines += [f"📌 {label} · {m.title}" for m in user.memos if m.day == day]
+    return f"📅 [발매 일정] {today.month}월 {today.day}일\n" + "\n".join(lines) if lines else None
+
+
+def trending(db, limit=5):
+    """많이 구독한 캐릭터 · 많이 찜한 상품. 몇 명인지는 알리지 않고 순서만"""
+    chars = db.execute(select(Subscription.franchise_code, Subscription.character_code)
+                       .group_by(Subscription.franchise_code, Subscription.character_code)
+                       .order_by(func.count().desc(), Subscription.franchise_code, Subscription.character_code)
+                       .limit(limit)).all()
+    products = db.scalars(select(Product).join(Watch).where(Product.title.is_not(None)).group_by(Product.id)
+                          .order_by(func.count().desc(), Product.id).limit(limit)).all()
+    return {"characters": [f"{f}:{c}" for f, c in chars],
+            "products": [{"title": p.name_ko or p.title, "store": p.store.name, "url": product_url(p)}
+                         for p in products]}
 
 
 def set_kakao(db, user, phone, consent):
@@ -355,7 +472,7 @@ def notify_user(db, user, text, link=None, order_id=None, now=None):
     """한 사람에게 알림 (켜 둔 채널 모두). 조용한 시간이면 미뤄 두었다가 워커가 나중에 보냄.
     보낸 기록은 notifications 표에 남김 (실패하면 워커가 1시간 동안 다시 시도)"""
     now = now or datetime.now(timezone.utc)
-    quiet = monitor.in_quiet_hours(user_subscriber(user), now.astimezone())
+    quiet = monitor.in_quiet_hours(user_subscriber(user), now.astimezone(KST))
     for channel in notifier.channels_for(user):
         n = Notification(user_id=user.id, order_id=order_id, channel=channel, text=text, link=link,
                          status="held" if quiet else "pending")
@@ -438,6 +555,10 @@ def export_me(db, user):
                      "kakao_phone": mask_phone(phone) if phone else None,
                      "kakao_consent_at": user.kakao_consent_at.isoformat() if user.kakao_consent_at else None,
                      "prefs": json.loads(user.channel_prefs or "{}")},
+        "alert_prefs": alert_prefs(user),
+        "calendar_memos": [{"day": m.day.isoformat(), "title": m.title} for m in user.memos],
+        "collection": [{"title": i.title, "character": i.character_key, "price_krw": i.price_krw,
+                        "bought_on": i.bought_on.isoformat()} for i in user.collection],
         "subscriptions": subscription_keys(user),
         "watches": [watch_out(w) for w in watches],
         "orders": [order_out(o) for o in orders],
@@ -447,7 +568,7 @@ def export_me(db, user):
 def delete_account(db, user):
     """회원 탈퇴. 끝나지 않은 신청이 있으면 거절(Invalid).
 
-    - 구독·찜·웹 푸시·알림 기록과 연락처(이메일·텔레그램·디스코드·전화)는 바로 지움
+    - 구독·찜·일정·컬렉션·웹 푸시·알림 기록과 연락처(이메일·텔레그램·디스코드·전화)는 바로 지움
     - 사용자 줄 자체는 지우지 않고 '탈퇴한 회원'으로 비워 둠. 이유 두 가지:
       1) 끝난 주문 기록은 전자상거래법에 따라 5년 보관해야 하는데, 주문이 사용자 번호를 가리킴
       2) 줄을 지우면 DB 가 같은 번호를 새 회원에게 다시 줄 수 있음 → 예전 로그인 토큰이 남의 계정으로 통하는 사고
@@ -462,11 +583,14 @@ def delete_account(db, user):
     user.brand_subscriptions.clear()
     user.watches.clear()
     user.push_subscriptions.clear()
+    user.memos.clear()
+    user.collection.clear()
     user.nickname, user.email, user.provider, user.provider_id = "탈퇴한 회원", None, DELETED, f"deleted-{user.id}"
     user.is_admin = False
     user.telegram_chat_id = user.telegram_link_nonce = user.discord_webhook = None
     user.quiet_start = user.quiet_end = None
     user.phone_enc, user.kakao_consent_at, user.channel_prefs = None, None, "{}"
+    user.alert_prefs, user.inbox_read_at = "{}", None
     db.commit()
 
 

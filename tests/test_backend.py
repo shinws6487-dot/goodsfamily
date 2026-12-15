@@ -6,7 +6,7 @@ import tempfile
 import time
 import unittest
 import warnings
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -23,9 +23,11 @@ try:
     from fastapi.testclient import TestClient
 
     from backend.app import address, ai, crud, notifier, order_flow, pricing, security, telegram_bot, webpush, worker
+    from backend.app.release import find_release_date
+    from backend.app.settings import KST
     from backend.app.database import Base, SessionLocal
     from backend.app.main import app
-    from backend.app.models import Notification, Order, StockEvent, Store, StoreFranchise, User
+    from backend.app.models import Announcement, Notification, Order, StockEvent, Store, StoreFranchise, User
     HAVE_FASTAPI = True
 except ImportError:                       # pip install -r requirements.txt 전
     HAVE_FASTAPI = False
@@ -202,9 +204,10 @@ class Worker(unittest.TestCase):
         client.patch("/api/me", json={"quiet_start": 1, "quiet_end": 2}, headers=h)
         user_id = client.get("/api/me", headers=h).json()["id"]
         event = self.db.query(StockEvent).first() or self._event()
-        self.db.add(Notification(event_id=event.id, user_id=user_id, channel="console", text="t", status="held"))
+        self.db.add(Notification(event_id=event.id, user_id=user_id, channel="console", text="t", status="held",
+                                 created_at=datetime(2026, 12, 1, 1, 30, tzinfo=KST)))
         self.db.commit()
-        noon = datetime.now(timezone.utc).astimezone().replace(hour=12).astimezone(timezone.utc)
+        noon = datetime(2026, 12, 1, 9, 0, tzinfo=KST)                 # 시각을 고정 (실행하는 컴퓨터의 시간대와 상관없이)
         worker.retry_pending(self.db, noon, sender=self.sender)
         self.assertIn(("새벽", "console", "t"), self.sent)
 
@@ -795,6 +798,148 @@ class Account(unittest.TestCase):
             self.assertEqual(client.get(icon["src"]).headers["content-type"], "image/png")
         self.assertEqual(client.get("/icons/apple-touch-icon.png").status_code, 200)
         self.assertIn('rel="manifest"', client.get("/").text)
+
+
+@unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
+class PriceWatch(unittest.TestCase):
+    """찜 상품 가격: 기록 → 최저가 → 인하 알림(목표 가격·알림 종류 설정)"""
+    tearDown, sender = Worker.tearDown, Worker.sender
+
+    def setUp(self):
+        Worker.setUp(self)
+        self.options, self.store.options = self.store.options, '{"shop_url": "https://price.test"}'   # 진짜 몰과 주소가 겹치지 않게
+        self.db.commit()
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        with SessionLocal() as db:
+            db.get(Store, self.store.id).options = self.options
+            db.commit()
+
+    def check(self, price, available=True):
+        product = {"handle": "p1", "title": "ちいかわ ぬいぐるみ", "tags": [],
+                   "variants": [{"id": 77, "title": "Default Title", "price": price, "available": available}]}
+        self.sent.clear()
+        with mock.patch.object(worker.monitor, "read_product", return_value=product), \
+             mock.patch.object(worker.monitor, "check_new_products"):
+            worker.run_once(self.db, sender=self.sender)
+        return {name for name, _, text in self.sent if "가격인하" in text}
+
+    def test_가격_인하_알림과_목표_가격(self):
+        fans = {n: login(n) for n in ("아무때나", "목표있음", "가격알림끔")}
+        for h in fans.values():
+            watch = client.post("/api/me/watches", json={"url": "https://price.test/products/p1"}, headers=h).json()
+        url = f"/api/me/watches/{watch['product_id']}"
+        self.assertEqual(client.patch(url, json={"target_price": 1500}, headers=fans["목표있음"]).json()["target_minor"], 150000)
+        self.assertFalse(client.patch("/api/me/alerts", json={"price": False}, headers=fans["가격알림끔"]).json()["price"])
+
+        self.assertEqual(self.check(198000), set())                      # 첫 확인은 기준선
+        self.assertEqual(self.check(198000), set())                      # 그대로
+        self.assertEqual(self.check(180000), {"아무때나"})                 # 내렸지만 목표(¥1,500)보다 비쌈
+        self.assertEqual(self.check(200000), set())                      # 오른 건 알리지 않음
+        self.assertEqual(self.check(140000), {"아무때나", "목표있음"})
+        self.assertEqual(self.check(100000, available=False), set())     # 품절이면 싸도 못 삼
+
+        mine = client.get("/api/me/watches", headers=fans["아무때나"]).json()[0]
+        self.assertEqual((mine["price_minor"], mine["lowest_minor"], mine["available"]), (100000, 100000, False))
+        self.assertEqual([p["price_minor"] for p in mine["prices"]], [198000, 180000, 200000, 140000, 100000])
+        event = next(e for e in client.get("/api/events").json() if e["kind"] == "price")
+        self.assertEqual((event["old_price_minor"], event["title"]), (200000, "ちいかわ ぬいぐるみ"))
+        self.assertIsNone(client.patch(url, json={"target_price": None}, headers=fans["목표있음"]).json()["target_minor"])
+        self.assertEqual(client.patch(url, json={"target_price": 1}, headers=login("안찜함")).status_code, 404)
+        self.assertTrue(client.get("/api/trending").json()["products"])
+
+
+@unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
+class CalendarAndInbox(unittest.TestCase):
+    def test_공지_제목에서_날짜_찾기(self):
+        today = date(2026, 12, 15)
+        for title, expected in {
+            "【抽選販売】12月20日(土) 受付開始": date(2026, 12, 20),
+            "受注 11/20(金)〜12/25(金)": date(2026, 12, 25),              # 이미 시작했으면 다음 날짜(마감)
+            "1月5日 発売": date(2027, 1, 5),                             # 연말에 본 1월 = 내년
+            "New arrivals December 20, 2026": date(2026, 12, 20),
+            "Cat Series 11월 13일 동시 발매": date(2026, 11, 13),
+            "1/2 scale figure": None, "Marble 12 pack": None, "13月40日": None, "": None,
+        }.items():
+            self.assertEqual(find_release_date(title, today), expected, title)
+
+    def test_캘린더와_내_일정(self):
+        h, other = login("일정러"), login("일정남")
+        with SessionLocal() as db:
+            db.add(Announcement(feed_name="t", guid="cal-1", franchise_code="sanrio", title="쿠로미 발매",
+                                release_on=date(2030, 2, 28)))
+            db.commit()
+        rows = client.get("/api/calendar?year=2030&month=2").json()
+        self.assertEqual([(r["title"], r["release_on"]) for r in rows], [("쿠로미 발매", "2030-02-28")])
+        self.assertEqual(client.get("/api/calendar?year=2030&month=3").json(), [])
+        self.assertEqual(client.get("/api/calendar?year=2030&month=13").status_code, 422)
+        memo = client.post("/api/me/memos", json={"day": "2030-02-01", "title": "팝업스토어"}, headers=h).json()
+        self.assertEqual(client.delete(f"/api/me/memos/{memo['id']}", headers=other).status_code, 404)   # 남의 일정
+        self.assertEqual(client.get("/api/me/memos", headers=other).json(), [])
+        self.assertEqual(client.delete(f"/api/me/memos/{memo['id']}", headers=h).status_code, 204)
+
+    def test_아침_요약은_하루_한_번_구독한_브랜드만(self):
+        h, other = login("아침형"), login("다른브랜드")
+        client.post("/api/me/subscriptions", json={"key": "bt21:koya"}, headers=h)
+        client.post("/api/me/subscriptions", json={"key": "tokidoki:*"}, headers=other)
+        client.post("/api/me/memos", json={"day": "2031-05-11", "title": "예약 마감"}, headers=h)
+        with SessionLocal() as db:
+            db.add(Announcement(feed_name="t", guid="cal-2", franchise_code="bt21", title="코야 인형",
+                                release_on=date(2031, 5, 10)))
+            db.commit()
+            users = db.query(User).all()
+            nine = datetime(2031, 5, 10, 9, 5, tzinfo=KST)
+            self.assertEqual(worker.morning_digest(db, users, nine - timedelta(hours=1)), 0)   # 아직 8시
+            self.assertEqual(worker.morning_digest(db, users, nine), 1)
+            self.assertEqual(worker.morning_digest(db, users, nine), 0)                        # 같은 날 두 번 안 보냄
+        box = client.get("/api/me/inbox", headers=h).json()
+        self.assertEqual((box["unread"], box["items"][0]["kind"]), (1, "release"))
+        self.assertIn("오늘 · 코야 인형", box["items"][0]["body"])
+        self.assertIn("내일 · 예약 마감", box["items"][0]["body"])
+        self.assertEqual(client.get("/api/me/inbox", headers=other).json()["items"], [])
+
+        client.post("/api/me/inbox/read", json={"until": box["items"][0]["created_at"]}, headers=h)
+        self.assertEqual(client.get("/api/me/inbox", headers=h).json()["unread"], 0)
+
+    def test_여러_채널로_보낸_알림은_한_줄(self):
+        h = login("채널둘")
+        user_id = client.get("/api/me", headers=h).json()["id"]
+        with SessionLocal() as db:
+            for channel in ("telegram", "discord"):
+                db.add(Notification(user_id=user_id, channel=channel, text="제목\n내용", status="sent"))
+            db.commit()
+        box = client.get("/api/me/inbox", headers=h).json()
+        self.assertEqual((box["unread"], len(box["items"]), len(box["items"][0]["channels"])), (1, 1, 2))
+
+    def test_조용한_시간은_한국_시간(self):
+        h = login("한국시간")
+        client.patch("/api/me", json={"quiet_start": 0, "quiet_end": 7}, headers=h)
+        user_id = client.get("/api/me", headers=h).json()["id"]
+        with SessionLocal() as db:                         # UTC 20시 = 한국 새벽 5시 (서버 시간대와 상관없이)
+            crud.notify_user(db, db.get(User, user_id), "t", now=datetime(2026, 12, 1, 20, 0, tzinfo=timezone.utc))
+            self.assertEqual([n.status for n in db.query(Notification).filter_by(user_id=user_id)], ["held"])
+
+    def test_컬렉션과_탈퇴(self):
+        h, other = login("수집가"), login("수집가아님")
+        body = {"title": "쿠로미 인형", "character_key": "sanrio:kuromi", "price_krw": 32000, "bought_on": "2026-12-01"}
+        item = client.post("/api/me/collection", json=body, headers=h).json()
+        self.assertEqual(client.post("/api/me/collection", json=body | {"price_krw": -1}, headers=h).status_code, 422)
+        self.assertEqual(client.delete(f"/api/me/collection/{item['id']}", headers=other).status_code, 404)
+        self.assertEqual(client.get("/api/me/export", headers=h).json()["collection"][0]["price_krw"], 32000)
+        user_id = client.get("/api/me", headers=h).json()["id"]
+        self.assertEqual(client.delete("/api/me", headers=h).status_code, 204)
+        with SessionLocal() as db:
+            self.assertEqual(db.get(User, user_id).collection, [])
+
+    def test_텔레그램_탈퇴는_버튼으로_확인(self):
+        with SessionLocal() as db:
+            reply, buttons = telegram_bot.handle_text(db, 901, "텔레", "/delete")
+            yes = buttons["inline_keyboard"][0][0]["callback_data"]
+            self.assertIsNotNone(crud.chat_owner(db, 901))                       # 명령만으로는 안 지워짐
+            self.assertIn("이제 쓸 수 없어요", telegram_bot.handle_callback(db, 902, "남", yes)[0])   # 다른 대화방
+            self.assertIn("탈퇴했어요", telegram_bot.handle_callback(db, 901, "텔레", yes)[0])
+            self.assertIsNone(crud.chat_owner(db, 901))
 
 
 if __name__ == "__main__":

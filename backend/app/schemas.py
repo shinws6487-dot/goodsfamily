@@ -3,9 +3,9 @@
 models.py 는 'DB 에 저장되는 모양', 이 파일은 'API 로 주고받는 모양'입니다.
 둘을 나누는 이유: DB 에는 암호화된 통관부호가 있지만, 화면에는 가린 값만 보내야 하니까요.
 """
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 
 class ORM(BaseModel):
@@ -91,13 +91,28 @@ class WatchOut(BaseModel):
     handle: str
     url: str
     title: str | None
+    name_ko: str | None = None
     available: bool | None                                    # 아직 확인 전이면 None
+    currency: str
+    price_minor: int | None                                   # 지금 가격 (옵션이 여럿이면 가장 싼 것)
+    lowest_minor: int | None                                  # 지켜본 동안의 최저가
+    target_minor: int | None                                  # 내가 정한 목표 가격
+    prices: list["PricePoint"]
+
+
+class PricePoint(BaseModel):
+    price_minor: int
+    recorded_at: datetime
+
+
+class WatchUpdate(BaseModel):
+    target_price: float | None = Field(description="목표 가격 (현지 통화). null 이면 지움", gt=0, le=10_000_000)
 
 
 # ──────────────── 입고 소식
 class EventOut(BaseModel):
     id: int
-    kind: str                                                 # new / restock
+    kind: str                                                 # new / restock / price(가격 인하)
     store: str
     currency: str
     title: str | None
@@ -105,6 +120,7 @@ class EventOut(BaseModel):
     product_url: str
     cart_url: str | None
     price_minor: int | None
+    old_price_minor: int | None = None                        # 가격 인하일 때 내리기 전 가격
     characters: list[str]
     detected_at: datetime
     name_ko: str | None = None                               # AI(또는 규칙)가 정리한 한국어 이름
@@ -118,7 +134,39 @@ class AnnouncementOut(ORM):
     franchise_code: str | None
     title: str
     url: str | None
+    release_on: date | None = None                            # 제목에서 찾은 발매·접수일
     detected_at: datetime
+
+
+# ──────────────── 알림함 · 캘린더 · 컬렉션
+class InboxReadIn(BaseModel):
+    until: AwareDatetime = Field(description="화면에 보인 가장 최근 알림의 created_at")
+
+
+class MemoIn(BaseModel):
+    day: date
+    title: str = Field(min_length=1, max_length=100)
+
+
+class MemoOut(ORM):
+    id: int
+    day: date
+    title: str
+
+
+class CollectionIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    character_key: str | None = Field(None, max_length=55)
+    price_krw: int = Field(0, ge=0, le=100_000_000)
+    bought_on: date
+
+
+class CollectionOut(ORM):
+    id: int
+    title: str
+    character_key: str | None
+    price_krw: int
+    bought_on: date
 
 
 # ──────────────── 구매대행
@@ -241,6 +289,14 @@ class ChannelPrefsIn(BaseModel):
     kakao: bool | None = None
 
 
+class AlertPrefsIn(BaseModel):
+    new: bool | None = None
+    restock: bool | None = None
+    price: bool | None = None
+    notice: bool | None = None
+    release: bool | None = None
+
+
 class KakaoIn(BaseModel):
     phone: str = Field(pattern=r"^01\d-?\d{3,4}-?\d{4}$")
     consent: bool = Field(description="알림톡 수신 동의 (true 여야 저장)")
@@ -296,3 +352,4 @@ class ChatIn(BaseModel):
 
 
 TokenOut.model_rebuild()
+WatchOut.model_rebuild()

@@ -88,7 +88,7 @@ def chat_context(db, user):
     order_text = "; ".join(f"{o.code} {o.items[0].title} → {order_flow.STATUS_LABELS[o.status]}"
                            for o in orders) or "없음"
     events = crud.recent_events(db, 8, user=user)
-    event_text = "; ".join(f"[{'재입고' if e['kind'] == 'restock' else '신상품'}] {e['store']} "
+    event_text = "; ".join(f"[{crud.KIND_KO[e['kind']]}] {e['store']} "
                            f"{e['name_ko'] or e['title']}" for e in events) or "없음"
     return f"구독: {subs}\n찜: {watches}\n내 신청: {order_text}\n내 알림에 해당하는 최근 입고: {event_text}"
 
