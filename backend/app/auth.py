@@ -65,7 +65,7 @@ def current_user(authorization: str = Header(default=""), db: Session = Depends(
     token = authorization.removeprefix("Bearer ").strip()
     user_id = read_token(token)
     user = db.get(User, user_id) if user_id else None
-    if not user:
+    if not user or user.provider == "deleted":            # 탈퇴한 회원의 예전 토큰은 거절
         raise HTTPException(401, "로그인이 필요해요")
     return user
 

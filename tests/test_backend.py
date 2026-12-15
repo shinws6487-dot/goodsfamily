@@ -25,7 +25,7 @@ try:
     from backend.app import address, ai, crud, notifier, order_flow, pricing, security, telegram_bot, webpush, worker
     from backend.app.database import Base, SessionLocal
     from backend.app.main import app
-    from backend.app.models import Notification, Order, StockEvent, Store, StoreFranchise
+    from backend.app.models import Notification, Order, StockEvent, Store, StoreFranchise, User
     HAVE_FASTAPI = True
 except ImportError:                       # pip install -r requirements.txt 전
     HAVE_FASTAPI = False
@@ -524,15 +524,45 @@ class Channels(unittest.TestCase):
         h = login("텔레연결")
         r = client.post("/api/me/telegram/link", headers=h).json()
         self.assertTrue(r["url"].startswith("https://t.me/kokalim_test_bot?start="))
+        msg = lambda chat, text: {"message": {"chat": {"id": chat}, "from": {}, "text": text}}
+        tap = lambda chat, data: {"callback_query": {"message": {"chat": {"id": chat}}, "from": {}, "data": data}}
         with SessionLocal() as db:
-            chat, text, _ = telegram_bot.handle_update(db, {"message": {"chat": {"id": 777}, "from": {},
-                                                                        "text": f"/start {r['code']}"}})
-            self.assertIn("텔레연결 님 계정과 연결", text)
-            _, bad, _ = telegram_bot.handle_update(db, {"message": {"chat": {"id": 778}, "from": {},
-                                                                    "text": "/start 1-1-forged"}})
+            _, text, buttons = telegram_bot.handle_update(db, msg(777, f"/start {r['code']}"))
+            self.assertIn("'텔레연결' 에 이 대화방을 연결할까요?", text)      # 바로 연결하지 않고 확인부터
+            self.assertIsNone(crud.chat_owner(db, 777))
+            _, done, _ = telegram_bot.handle_update(db, tap(777, buttons["inline_keyboard"][0][0]["callback_data"]))
+            self.assertIn("텔레연결 님 계정과 연결", done)
+            _, again, _ = telegram_bot.handle_update(db, tap(779, f"link:{r['code']}"))   # 같은 코드 두 번째
+            self.assertIn("이미 썼거나", again)
+            self.assertEqual(crud.chat_owner(db, 777).nickname, "텔레연결")
+            _, bad, _ = telegram_bot.handle_update(db, msg(778, "/start 1-1-ab-forged"))
             self.assertIn("틀렸거나", bad)
         with mock.patch.object(notifier.settings, "telegram_token", "t"):
             self.assertTrue(self.status(h)["telegram"]["connected"])
+
+    def test_다른_계정에_묶인_대화방은_알려_주고_확인(self):
+        first, second = login("먼저연결"), login("나중연결")
+        tap = lambda code: {"callback_query": {"message": {"chat": {"id": 880}}, "from": {}, "data": f"link:{code}"}}
+        with SessionLocal() as db:
+            telegram_bot.handle_update(db, tap(client.post("/api/me/telegram/link", headers=first).json()["code"]))
+            code = client.post("/api/me/telegram/link", headers=second).json()["code"]
+            _, text, _ = telegram_bot.handle_update(db, {"message": {"chat": {"id": 880}, "from": {},
+                                                                     "text": f"/start {code}"}})
+            self.assertIn("지금은 '먼저연결' 계정에 연결되어 있어요", text)
+            _, no, _ = telegram_bot.handle_update(db, {"callback_query": {"message": {"chat": {"id": 880}},
+                                                                          "from": {}, "data": "nolink"}})
+            self.assertIn("연결하지 않았어요", no)
+            self.assertEqual(crud.chat_owner(db, 880).nickname, "먼저연결")   # 취소하면 그대로
+
+    def test_남의_웹_푸시_구독은_가져갈_수_없음(self):
+        owner, other = login("푸시주인"), login("푸시도둑")
+        sub = {"endpoint": "https://fcm.googleapis.com/fcm/send/owned", "keys": {"p256dh": "real-key", "auth": "real"}}
+        client.post("/api/me/push", json=sub, headers=owner)
+        stolen = dict(sub, keys={"p256dh": "fake", "auth": "fake"})          # 주소만 알아낸 경우
+        self.assertEqual(client.post("/api/me/push", json=stolen, headers=other).status_code, 409)
+        self.assertTrue(self.status(owner)["webpush"]["connected"])
+        self.assertEqual(client.post("/api/me/push", json=sub, headers=other).status_code, 200)  # 같은 브라우저(열쇠 일치)
+        self.assertFalse(self.status(owner)["webpush"]["connected"])
 
 
 @unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
@@ -695,6 +725,76 @@ class QuickFixes(unittest.TestCase):
             db.commit()
         titles = [a["title"] for a in client.get("/api/announcements").json()]
         self.assertIn("Cat Christmas Series 11/13 발매", titles)
+
+
+@unittest.skipUnless(HAVE_FASTAPI, "fastapi 미설치")
+class Account(unittest.TestCase):
+    """내 정보 내려받기 · 회원 탈퇴 · 합산과세 경고 · 홈 화면 앱(PWA)"""
+
+    def test_내_정보_내려받기(self):
+        h = login("내려받기")
+        client.post("/api/me/subscriptions", json={"key": "sanrio:kuromi"}, headers=h)
+        client.post("/api/orders", json=ORDER, headers=h)
+        r = client.get("/api/me/export", headers=h)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("attachment", r.headers["content-disposition"])
+        data = r.json()
+        self.assertEqual(data["profile"]["nickname"], "내려받기")
+        self.assertIn("sanrio:kuromi", data["subscriptions"])
+        self.assertEqual(data["orders"][0]["customs_code"], "P********9012")    # 파일에도 가린 값
+        self.assertNotIn("P123456789012", r.text)
+
+    def test_진행_중_신청이_있으면_탈퇴_보류(self):
+        h = login("아직배송중")
+        order = client.post("/api/orders", json=ORDER, headers=h).json()
+        r = client.delete("/api/me", headers=h)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn(order["code"], r.json()["detail"])
+        client.post(f"/api/orders/{order['id']}/cancel", headers=h)             # 결제 전 취소하면
+        self.assertEqual(client.delete("/api/me", headers=h).status_code, 204)  # 탈퇴 가능
+
+    def test_탈퇴하면_개인정보는_지우고_주문_기록만_남김(self):
+        h = login("떠나는팬")
+        me = client.get("/api/me", headers=h).json()
+        client.post("/api/me/subscriptions", json={"key": "chiikawa:usagi"}, headers=h)
+        client.patch("/api/me", json={"discord_webhook": "https://discord.com/api/webhooks/1/x"}, headers=h)
+        order = client.post("/api/orders", json=ORDER, headers=h).json()
+        client.post(f"/api/orders/{order['id']}/cancel", headers=h)
+        self.assertEqual(client.delete("/api/me", headers=h).status_code, 204)
+        self.assertEqual(client.get("/api/me", headers=h).status_code, 401)     # 예전 토큰은 더 못 씀
+        with SessionLocal() as db:
+            user = db.get(User, me["id"])
+            self.assertEqual((user.nickname, user.provider, user.email, user.discord_webhook),
+                             ("탈퇴한 회원", "deleted", None, None))
+            self.assertEqual(user.subscriptions, [])
+            self.assertIsNotNone(db.get(Order, order["id"]))                    # 거래 기록은 법정 보관
+        again = client.get("/api/me", headers=login("떠나는팬")).json()          # 같은 닉네임으로 다시 오면
+        self.assertNotEqual(again["id"], me["id"])                              # 완전히 새 계정
+
+    def test_합산과세_경고(self):
+        h = login("합배송")
+        client.post("/api/orders", json=ORDER, headers=h)                       # 미국 $50 + 현지 배송 $8, 아직 출발 전
+        small = client.get("/api/me/duty-check", params={"currency": "USD", "goods_usd": 100}, headers=h).json()
+        self.assertFalse(small["combined_over"])                                # 약 $158 → 한도 $200 이하
+        big = client.get("/api/me/duty-check", params={"currency": "USD", "goods_usd": 180}, headers=h).json()
+        self.assertEqual(big["limit_usd"], 200)
+        self.assertTrue(big["combined_over"])                                   # 혼자는 면세, 합치면 초과
+        self.assertEqual(len(big["pending"]), 1)
+        alone = client.get("/api/me/duty-check", params={"currency": "USD", "goods_usd": 250}, headers=h).json()
+        self.assertEqual((alone["alone_over"], alone["combined_over"]), (True, False))   # 이미 넘으면 견적이 알려 줌
+        jp = client.get("/api/me/duty-check", params={"currency": "JPY", "goods_usd": 140}, headers=h).json()
+        self.assertEqual((jp["pending"], jp["combined_over"]), ([], False))     # 다른 나라 신청은 안 합침
+        self.assertEqual(client.get("/api/me/duty-check", params={"currency": "XXX", "goods_usd": 1},
+                                    headers=h).status_code, 400)
+
+    def test_홈_화면_앱(self):
+        m = client.get("/manifest.webmanifest")
+        self.assertEqual(m.status_code, 200)
+        self.assertEqual(m.json()["display"], "standalone")
+        for icon in m.json()["icons"]:
+            self.assertEqual(client.get(icon["src"]).headers["content-type"], "image/png")
+        self.assertEqual(client.get("/icons/apple-touch-icon.png").status_code, 200)
+        self.assertIn('rel="manifest"', client.get("/").text)
 
 
 if __name__ == "__main__":

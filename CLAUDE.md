@@ -65,10 +65,12 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 | `docs/db-design.md`, `docs/create.sql` | DB 설계 (알림 표 14개 + 구매대행 표). ORM 과 칸이 같은지 테스트가 확인 |
 | `docs/decisions.md`, `docs/launch-checklist.md` | 결정 기록(ADR), 출시 체크리스트 |
 | `backend/app/ai.py`, `routes_ai.py` | ✅ AI 상품 도우미(Claude API, `AI_MODEL` 기본 claude-opus-5-5, effort low, 구조화 출력, `fallbacks="default"`). 상품 이해(한국어 이름·소개·품목·무게·캐릭터 보충), 링크로 신청서 채우기, 말로 구독하기, 도우미 Q&A. **AI 를 못 쓰면 규칙 기반**(source: rule). 사람마다 10분 30회 |
-| `backend/app/notifier.py`, `webpush.py`, `kakao.py` | ✅ 알림 채널 텔레그램·디스코드·웹 푸시(VAPID, `frontend/sw.js`)·카카오 알림톡(mock/솔라피). 채널 켜고 끄기(`users.channel_prefs`), 텔레그램 웹 계정 연결 코드 |
+| `backend/app/notifier.py`, `webpush.py`, `kakao.py` | ✅ 알림 채널 텔레그램·디스코드·웹 푸시(VAPID, `frontend/sw.js`)·카카오 알림톡(mock/솔라피). 채널 켜고 끄기(`users.channel_prefs`), 텔레그램 웹 계정 연결 코드(**한 번용**, 봇에서 '연결하기' 버튼으로 확인받은 뒤 연결). 다른 계정의 웹 푸시 구독은 같은 브라우저 열쇠(p256dh·auth)를 가진 경우만 옮김 |
 | 신청 진행 알림 | 관리자·결제가 주문 상태를 바꾸면 고객에게 켜 둔 채널로 알림(`crud.notify_user`, 조용한 시간이면 held). 고객이 직접 한 취소·환불 요청은 알리지 않음. 알림 글에 개인정보 없음 |
+| 내 계정 | `GET /api/me/export`(내 정보 내려받기, 가린 값), `DELETE /api/me`(탈퇴: 사용자 줄은 '탈퇴한 회원'으로 **익명화** — 주문 5년 보관·번호 재사용 방지, 진행 중 신청 있으면 409). `GET /api/me/duty-check` 합산과세 경고 |
+| PWA | `frontend/manifest.webmanifest` + `frontend/icons/`(`scripts/make_icons.py`, '콕' 글자만). 아이폰은 홈 화면에 추가해야 웹 푸시 |
 | `scripts/dev_api.py` | `npm run dev:api`. 개발 DB 표 구조가 예전이면 `kokalim.db.bak-…`로 백업하고 새로 만듦 |
-| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제·채널·AI) — 118개 |
+| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제·채널·AI·탈퇴·PWA) — 125개 |
 
 ## 기술 스택 (결정)
 - 감시기·백엔드: **Python 3.11+, FastAPI, SQLite(개발) → PostgreSQL(배포)**, ORM은 SQLModel 또는 SQLAlchemy. 사용자가 팀 프로젝트(robo-master)에서 FastAPI + React를 써 봤으므로 같은 스택 유지.

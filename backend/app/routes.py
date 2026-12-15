@@ -1,5 +1,7 @@
 """API 주소 — 입고 알림 (수업 21: routes.py). 브라우저에서 /docs 를 열면 직접 시험해 볼 수 있습니다."""
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,7 +11,6 @@ from .database import get_db
 from .models import Announcement, User, Watch
 from .schemas import (AnnouncementOut, ChannelPrefsIn, EventOut, FranchiseOut, KakaoIn, PushSubIn, StoreOut,
                       SubscriptionIn, UserOut, UserUpdate, WatchIn, WatchOut)
-from .security import make_link_code
 from .settings import settings
 
 router = APIRouter(prefix="/api", tags=["입고 알림"])
@@ -47,6 +48,29 @@ def update_me(body: UserUpdate, user: User = Depends(current_user), db: Session 
         user.discord_webhook = body.discord_webhook or None
     db.commit()
     return user_out(user)
+
+
+@router.get("/me/export", summary="내 정보 내려받기 (구독·찜·채널·신청, 전화·통관부호는 가린 값)")
+def export_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return JSONResponse(jsonable_encoder(crud.export_me(db, user)),
+                        headers={"Content-Disposition": 'attachment; filename="kokalim-my-data.json"',
+                                 "Cache-Control": "no-store"})
+
+
+@router.delete("/me", status_code=204, summary="회원 탈퇴 (진행 중인 신청이 있으면 409)")
+def delete_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    try:
+        crud.delete_account(db, user)
+    except crud.Invalid as e:
+        raise HTTPException(409, str(e))
+
+
+@router.get("/me/duty-check", summary="합산과세 경고: 이번 물건 + 아직 출발 안 한 내 신청이 면세 한도를 넘는지")
+def duty_check(currency: str, goods_usd: float, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    try:
+        return crud.duty_check(db, user, currency, max(0.0, goods_usd))
+    except crud.Invalid as e:
+        raise HTTPException(400, str(e))
 
 
 # ──────────────── 구독 (신상품 알림)
@@ -134,8 +158,8 @@ def set_channels(body: ChannelPrefsIn, user: User = Depends(current_user), db: S
 
 
 @router.post("/me/telegram/link", summary="텔레그램 연결 코드 (10분 동안 유효)")
-def telegram_link(user: User = Depends(current_user)):
-    code = make_link_code(user.id)
+def telegram_link(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    code = crud.new_link_code(db, user)
     bot = settings.telegram_bot_username
     return {"code": code, "url": f"https://t.me/{bot}?start={code}" if bot else None,
             "how": f"텔레그램 봇에게 /start {code} 를 보내 주세요"}
@@ -163,7 +187,10 @@ def push_key():
 
 @router.post("/me/push", summary="이 브라우저로 웹 푸시 받기")
 def add_push(body: PushSubIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    crud.add_push(db, user, body.endpoint, body.keys.p256dh, body.keys.auth)
+    try:
+        crud.add_push(db, user, body.endpoint, body.keys.p256dh, body.keys.auth)
+    except crud.Invalid as e:
+        raise HTTPException(409, str(e))
     return channels_out(user)
 
 

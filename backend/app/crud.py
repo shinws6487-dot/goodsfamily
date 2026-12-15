@@ -1,11 +1,12 @@
 """읽기·쓰기·수정·삭제 함수 모음 (수업 21: crud.py).
 routes(주소)는 '무엇을 할지'만 정하고, 실제 DB 작업은 여기 함수들이 합니다. — 비유: 주문 받는 직원(routes) / 주방(crud)"""
+import hmac
 import json
 import secrets
 import urllib.parse
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import address, notifier, order_flow, pricing
@@ -13,7 +14,7 @@ from .models import (BrandSubscription, Character, Franchise, InspectionPhoto, N
                      OrderStatusLog, Product, PushSubscription, StockEvent, Store, Subscription, Warehouse,
                      Watch)
 from .mon import monitor
-from .security import decrypt, encrypt, mask_customs, mask_phone
+from .security import decrypt, encrypt, make_link_code, mask_customs, mask_phone, read_link_code
 
 
 class NotFound(LookupError):
@@ -223,7 +224,12 @@ def clear_kakao(db, user):
 def add_push(db, user, endpoint, p256dh, auth):
     row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == endpoint))
     if row and row.user_id != user.id:
-        db.delete(row)                       # 같은 브라우저가 다른 계정으로 바꿔 로그인 → 새 계정으로 옮김
+        # 같은 브라우저가 다른 계정으로 바꿔 로그인한 경우만 옮김 — 그 브라우저의 암호 열쇠(p256dh·auth)까지
+        # 똑같이 가진 사람만 증명할 수 있음. 주소만 알아낸 다른 사람이 남의 구독을 가져가지 못하게
+        same = hmac.compare_digest(row.p256dh, p256dh) and hmac.compare_digest(row.auth, auth)
+        if not same:
+            raise Invalid("이 브라우저는 다른 계정에 등록되어 있어요")
+        db.delete(row)
         db.flush()
         row = None
     if not row:
@@ -241,14 +247,41 @@ def remove_push(db, user, endpoint):
         db.refresh(user)
 
 
-def link_telegram(db, user_id, chat_id):
-    """텔레그램 대화방을 웹 계정에 연결. 그 대화방을 쓰던 '텔레그램 전용' 계정이 있으면 대화방만 옮김"""
+def new_link_code(db, user):
+    """텔레그램 연결 코드를 새로 만듦. 예전 코드는 바로 못 쓰게 됨 (한 번용 값을 바꾸므로)"""
+    user.telegram_link_nonce = secrets.token_hex(4)
+    db.commit()
+    return make_link_code(user.id, user.telegram_link_nonce)
+
+
+def user_for_link_code(db, code):
+    """코드가 진짜이고, 만료 전이고, 아직 안 쓴 것이면 그 웹 계정. 아니면 None"""
     from .models import User
-    old = db.scalar(select(User).where(User.telegram_chat_id == str(chat_id)))
-    if old and old.id != user_id:
+    parsed = read_link_code(code)
+    if not parsed:
+        return None
+    user = db.get(User, parsed[0])
+    if not user or not user.telegram_link_nonce or not hmac.compare_digest(user.telegram_link_nonce, parsed[1]):
+        return None
+    return user
+
+
+def chat_owner(db, chat_id):
+    from .models import User
+    return db.scalar(select(User).where(User.telegram_chat_id == str(chat_id)))
+
+
+def link_telegram(db, code, chat_id):
+    """대화방 주인이 봇에서 '연결하기'를 눌렀을 때만 부름. 코드는 한 번 쓰면 끝.
+    그 대화방을 쓰던 다른 계정이 있으면 대화방만 옮김 (봇이 미리 그 사실을 알려 주고 확인받음)"""
+    user = user_for_link_code(db, code)
+    if not user:
+        raise Invalid("연결 코드가 틀렸거나, 이미 썼거나, 10분이 지났어요")
+    user.telegram_link_nonce = None                     # 한 번 쓰면 끝
+    old = chat_owner(db, chat_id)
+    if old and old.id != user.id:
         old.telegram_chat_id = None
         db.flush()
-    user = db.get(User, user_id)
     user.telegram_chat_id = str(chat_id)
     db.commit()
     return user
@@ -382,3 +415,78 @@ def order_out(order, reveal=False):
         "items": order.items, "history": order.history, "photos": [f"/uploads/{p.filename}" for p in order.photos],
         "paid": any(p.status == "paid" for p in order.payments), "created_at": order.created_at,
     }
+
+
+# ════════════════════════════════════════ 내 정보 내려받기 · 회원 탈퇴 (개인정보처리방침 4번 약속)
+# 아직 끝나지 않은 신청 — 이런 주문이 있으면 탈퇴를 잠시 막음 (물건·돈이 오가는 중이라서)
+OPEN_ORDER = {"requested", "paid", "purchased", "at_warehouse", "inspected", "shipped", "customs", "refund_pending"}
+DELETED = "deleted"                                       # 탈퇴한 회원의 provider 값 (로그인 불가)
+
+
+def export_me(db, user):
+    """내 정보 내려받기: 회사가 나에 대해 가진 것을 한 파일로. 전화·통관부호는 가린 값"""
+    watches = db.scalars(select(Watch).where(Watch.user_id == user.id)).all()
+    orders = db.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.id)).all()
+    phone = decrypt(user.phone_enc) if user.phone_enc else None
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "profile": {"nickname": user.nickname, "email": user.email, "login": user.provider,
+                    "created_at": user.created_at.isoformat() if user.created_at else None,
+                    "quiet_hours": [user.quiet_start, user.quiet_end] if user.quiet_start is not None else None},
+        "channels": {"telegram": bool(user.telegram_chat_id), "discord": bool(user.discord_webhook),
+                     "webpush_browsers": len(user.push_subscriptions),
+                     "kakao_phone": mask_phone(phone) if phone else None,
+                     "kakao_consent_at": user.kakao_consent_at.isoformat() if user.kakao_consent_at else None,
+                     "prefs": json.loads(user.channel_prefs or "{}")},
+        "subscriptions": subscription_keys(user),
+        "watches": [watch_out(w) for w in watches],
+        "orders": [order_out(o) for o in orders],
+    }
+
+
+def delete_account(db, user):
+    """회원 탈퇴. 끝나지 않은 신청이 있으면 거절(Invalid).
+
+    - 구독·찜·웹 푸시·알림 기록과 연락처(이메일·텔레그램·디스코드·전화)는 바로 지움
+    - 사용자 줄 자체는 지우지 않고 '탈퇴한 회원'으로 비워 둠. 이유 두 가지:
+      1) 끝난 주문 기록은 전자상거래법에 따라 5년 보관해야 하는데, 주문이 사용자 번호를 가리킴
+      2) 줄을 지우면 DB 가 같은 번호를 새 회원에게 다시 줄 수 있음 → 예전 로그인 토큰이 남의 계정으로 통하는 사고
+    """
+    open_codes = db.scalars(select(Order.code).where(Order.user_id == user.id,
+                                                     Order.status.in_(OPEN_ORDER))).all()
+    if open_codes:
+        raise Invalid(f"진행 중인 신청({', '.join(open_codes)})이 끝나면 탈퇴할 수 있어요. "
+                      "결제 전이면 먼저 취소해 주세요")
+    db.execute(delete(Notification).where(Notification.user_id == user.id))
+    user.subscriptions.clear()
+    user.brand_subscriptions.clear()
+    user.watches.clear()
+    user.push_subscriptions.clear()
+    user.nickname, user.email, user.provider, user.provider_id = "탈퇴한 회원", None, DELETED, f"deleted-{user.id}"
+    user.is_admin = False
+    user.telegram_chat_id = user.telegram_link_nonce = user.discord_webhook = None
+    user.quiet_start = user.quiet_end = None
+    user.phone_enc, user.kakao_consent_at, user.channel_prefs = None, None, "{}"
+    db.commit()
+
+
+# ════════════════════════════════════════ 합산과세 경고
+# 아직 한국으로 출발하지 않은 신청 — 창고에서 합포장되거나 같은 날 들어오면 세관이 합쳐서 면세 한도를 봄
+NOT_SHIPPED = {"requested", "paid", "purchased", "at_warehouse", "inspected"}
+
+
+def duty_check(db, user, currency, goods_usd, rates=None):
+    """이번에 살 물건 + 같은 나라에서 아직 안 떠난 내 신청들 → 합치면 면세 한도를 넘는지"""
+    if currency not in pricing.TABLE["currency_country"]:
+        raise Invalid(f"지원하지 않는 통화: {currency}")
+    rates = rates or pricing.fx_rates()
+    country = pricing.TABLE["currency_country"][currency]
+    limit = pricing.TABLE["duty_free_usd"].get(country, pricing.TABLE["duty_free_usd"]["default"])
+    others = db.scalars(select(Order).where(Order.user_id == user.id, Order.country == country,
+                                            Order.status.in_(NOT_SHIPPED)).order_by(Order.id)).all()
+    pending = [{"code": o.code, "usd": round((o.goods_krw + o.local_shipping_krw) / rates["USD"], 2)} for o in others]
+    pending_usd = round(sum(o["usd"] for o in pending), 2)
+    total = round(goods_usd + pending_usd, 2)
+    return {"country": country, "limit_usd": limit, "this_usd": round(goods_usd, 2), "pending": pending,
+            "pending_usd": pending_usd, "total_usd": total,
+            "alone_over": goods_usd > limit, "combined_over": bool(pending) and goods_usd <= limit < total}

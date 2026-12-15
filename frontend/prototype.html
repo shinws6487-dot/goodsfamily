@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>콕알림 — 전 세계 최애 굿즈 입고 알림</title>
+<!-- 홈 화면 앱(PWA): 아이폰은 Safari '홈 화면에 추가'로 연 앱에서만 웹 푸시를 받을 수 있음 (iOS 16.4+) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#ff7eb0">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="콕알림">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -305,6 +312,11 @@ footer a{color:var(--mute)}
       <label class="sw"><input type="checkbox" id="quiet"> 밤 12시~아침 7시는 조용히</label>
       <button id="testNotify" hidden>🔔 테스트 알림 보내기</button>
       <p class="note" id="chErr" role="status"></p>
+      <details id="acctTools" hidden><summary>내 계정</summary>
+        <p class="note">회사가 나에 대해 가진 정보를 파일로 받거나, 탈퇴할 수 있어요. 탈퇴하면 구독·찜·알림 연결이 바로 지워져요.
+          끝난 구매대행 기록은 전자상거래법에 따라 5년 보관한 뒤 지워요.</p>
+        <div class="ch-act"><button id="exportMe">📦 내 정보 내려받기</button><button id="deleteMe">회원 탈퇴</button></div>
+      </details>
     </div>
   </div>
 
@@ -697,6 +709,10 @@ function serverCalc(){
       $("#lines").innerHTML = Object.entries(LINE).filter(([k]) => q[k] || ["goods_krw", "fee_krw", "intl_shipping_krw"].includes(k))
         .map(([k, t]) => `<tr><td class="${mode === "ship" && k.startsWith("goods") || mode === "ship" && k.startsWith("local") ? "note" : ""}">${t}${mode === "ship" && (k === "goods_krw" || k === "local_shipping_krw") ? " — 공식몰에서 직접 결제 (합계 제외)" : ""}</td><td>${won(q[k])}</td></tr>`).join("") +
         `<tr><td class="note">서버 견적 · 환율 1${$("#cur").value === "USD" ? "달러" : "엔"} = ${q.fx_rate}원</td><td></td></tr>`;
+      if (me) {
+        const d = await api(`/api/me/duty-check?currency=${encodeURIComponent(q.currency)}&goods_usd=${q.goods_usd}`);
+        if (d.combined_over) $("#dutyWarn").innerHTML = `<div class="warn">이번 물건(약 $${d.this_usd.toFixed(0)})만 보면 면세지만, 아직 한국으로 출발하지 않은 신청 ${d.pending.map(o => esc(o.code)).join(", ")}(약 $${d.pending_usd.toFixed(0)})와 같은 날 들어오면 <b>합쳐서 $${d.total_usd.toFixed(0)}</b>로 면세 한도($${d.limit_usd})를 넘을 수 있어요. 세관은 같은 날 들어온 물건을 합쳐서 보기 때문에 관부가세가 붙을 수 있으니 미리 생각해 두세요.</div>`;
+      }
       const e = await api("/api/address/english", {method: "POST", body: {name: $("#name").value, address: $("#addr").value, detail: $("#addr2").value, postal_code: $("#zip").value}});
       $("#eng").innerHTML = `<b>해외 배송용 영문 정보 (${e.source === "juso" ? "행정안전부 영문 주소" : "간이 변환"})</b><br>${esc(e.name)}<br>${esc(e.address)}, ${esc(e.postal_code)}, ${esc(e.country)}<br>+82 ${esc($("#tel").value.replace(/^0/, ""))}`;
     } catch {}
@@ -864,7 +880,7 @@ const CH_HOW = {telegram: "텔레그램 봇이 대화방으로 보내요", disco
 async function loadChannels(){ channelInfo = await api("/api/me/channels"); renderChannels() }
 function renderChannels(){
   if (!channelInfo) return;
-  $("#testNotify").hidden = false;
+  $("#testNotify").hidden = false; $("#acctTools").hidden = false;
   $("#chs").innerHTML = channelInfo.channels.map(c => {
     const state = !c.server_ready ? "서버 준비 전" : c.connected ? (c.enabled ? "받는 중" : "꺼 둠") : "연결 전";
     const extra = c.channel === "kakao" && channelInfo.kakao_mock ? " · 가상 발송" : "";
@@ -879,12 +895,15 @@ function renderChannels(){
 function chPanel(c){
   if (c.channel === "telegram") return `<div class="ch-act"><button class="pri" data-do="tgLink">텔레그램 연결 코드 받기</button><span id="tgOut"></span></div>`;
   if (c.channel === "discord") return `<div class="ch-act"><label class="sr" for="dcUrl">디스코드 웹후크 주소</label><input type="url" id="dcUrl" placeholder="https://discord.com/api/webhooks/…"><button class="pri" data-do="dcSave">저장</button>${c.connected ? '<button data-do="dcDel">끊기</button>' : ""}</div>`;
-  if (c.channel === "webpush") return `<div class="ch-act"><button class="pri" data-do="wpOn">이 브라우저에서 받기</button>${c.connected ? '<button data-do="wpOff">이 브라우저 끊기</button>' : ""}<span class="note">브라우저가 알림 허용을 물어요</span></div>`;
+  if (c.channel === "webpush") return `<div class="ch-act"><button class="pri" data-do="wpOn">이 브라우저에서 받기</button>${c.connected ? '<button data-do="wpOff">이 브라우저 끊기</button>' : ""}<span class="note">${iosNeedsHomeScreen() ? "아이폰은 Safari 아래쪽 공유 버튼 → <b>'홈 화면에 추가'</b> 후, 홈 화면의 콕알림 아이콘으로 열어야 받을 수 있어요 (iOS 16.4 이상)" : "브라우저가 알림 허용을 물어요"}</span></div>`;
   return `<div class="ch-act"><label class="sr" for="kkPhone">휴대전화 번호</label><input type="tel" id="kkPhone" placeholder="010-1234-5678">
     <label class="sw" style="min-height:0"><input type="checkbox" id="kkOk"> 알림톡 수신 동의</label><button class="pri" data-do="kkSave">저장</button>${c.connected ? '<button data-do="kkDel">끊기</button>' : ""}</div>`;
 }
+/* 아이폰·아이패드는 '홈 화면에 추가'한 앱(standalone)에서만 웹 푸시가 됨 */
+const iosNeedsHomeScreen = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
 const b64ToBytes = b => { const s = atob((b + "=".repeat((4 - b.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)) };
 async function pushSubscription(create){
+  if (iosNeedsHomeScreen()) throw new Error("아이폰은 Safari 공유 버튼 → '홈 화면에 추가' 후, 홈 화면 아이콘으로 열어서 다시 눌러 주세요");
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("이 브라우저는 웹 푸시를 지원하지 않아요");
   const reg = await navigator.serviceWorker.register("/sw.js");
   let sub = await reg.pushManager.getSubscription();
@@ -924,6 +943,23 @@ $("#testNotify").onclick = async () => {
   try { const r = await api("/api/me/notify-test", {method: "POST"});
     toast("테스트 알림을 보냈어요", r.results.map(x => `${x.label} ${x.ok ? "✓" : "✗"}`).join(" · ")) }
   catch (err) { $("#chErr").textContent = err.message }
+};
+
+/* ────────── 내 계정: 내 정보 내려받기 · 회원 탈퇴 ────────── */
+$("#exportMe").onclick = async () => {
+  try {
+    const data = await api("/api/me/export");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: "application/json"}));
+    a.download = "kokalim-my-data.json"; a.click(); URL.revokeObjectURL(a.href);
+  } catch (err) { $("#chErr").textContent = err.message }
+};
+$("#deleteMe").onclick = async () => {
+  if (prompt("정말 탈퇴할까요? 구독·찜·알림 연결이 모두 지워지고 되돌릴 수 없어요.\n탈퇴하려면 '탈퇴'라고 적어 주세요") !== "탈퇴") return;
+  try {
+    await api("/api/me", {method: "DELETE"});
+    localStorage.removeItem("ck_token"); alert("탈퇴했어요. 그동안 고마웠어요 💗"); location.reload();
+  } catch (err) { $("#chErr").textContent = err.message }
 };
 
 /* ────────── AI: 말로 구독하기 ────────── */

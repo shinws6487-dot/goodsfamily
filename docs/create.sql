@@ -15,6 +15,7 @@ CREATE TABLE users (
     discord_webhook  VARCHAR(300),                           -- 비밀값: 배포 전에 암호화 저장으로 바꿀 것
     quiet_start      SMALLINT,                               -- 조용한 시간 시작(시). 예: 0
     quiet_end        SMALLINT,                               -- 조용한 시간 끝(시). 예: 7 → 0시~7시 알림은 모았다가 7시에
+    telegram_link_nonce VARCHAR(16),                         -- 텔레그램 연결 코드의 한 번용 값 (쓰면 지움)
     channel_prefs    TEXT         NOT NULL DEFAULT '{}',     -- 채널 켜고 끄기 {"telegram": true, "kakao": false}
     phone_enc        TEXT,                                   -- 카카오 알림톡 번호 (암호문)
     kakao_consent_at TIMESTAMP,                              -- 알림톡 수신 동의 시각

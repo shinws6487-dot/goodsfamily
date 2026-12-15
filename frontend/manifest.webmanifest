@@ -1,0 +1,16 @@
+{
+  "name": "콕알림 — 최애 굿즈 입고 알림",
+  "short_name": "콕알림",
+  "description": "전 세계 캐릭터 굿즈 공식몰 입고 알림 + 구매대행",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff4f8",
+  "theme_color": "#ff7eb0",
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

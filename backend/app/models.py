@@ -45,6 +45,7 @@ class User(Base):
     provider_id: Mapped[str | None] = mapped_column(String(100))               # 카카오·구글의 회원 번호
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     telegram_chat_id: Mapped[str | None] = mapped_column(String(30), unique=True)
+    telegram_link_nonce: Mapped[str | None] = mapped_column(String(16))      # 텔레그램 연결 코드의 한 번용 값
     discord_webhook: Mapped[str | None] = mapped_column(String(300))
     quiet_start: Mapped[int | None] = mapped_column(SmallInteger)              # 조용한 시간 (예: 0시~7시)
     quiet_end: Mapped[int | None] = mapped_column(SmallInteger)

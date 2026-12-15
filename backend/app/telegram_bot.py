@@ -19,11 +19,13 @@ from sqlalchemy import select
 from . import crud, notifier
 from .database import SessionLocal
 from .models import Franchise, User
-from .security import read_link_code
 
 HELP = ("콕알림이에요 🎀 좋아하는 캐릭터 굿즈가 공식몰에 들어오면 바로 알려 드려요.\n"
         "/brands — 캐릭터 고르기\n/list — 내 구독·찜\n/quiet 0 7 — 밤에는 조용히\n"
         "상품 주소를 보내면 재입고 알림을 걸어 드려요.")
+
+
+BAD_CODE = "연결 코드가 틀렸거나, 이미 썼거나, 10분이 지났어요. 콕알림 화면에서 다시 '텔레그램 연결'을 눌러 주세요."
 
 
 def get_user(db, chat_id, name="친구"):
@@ -56,12 +58,20 @@ def handle_text(db, chat_id, name, text):
     """메시지 하나에 대한 답장 (글, 버튼). 테스트하기 쉽게 텔레그램 API 와 분리"""
     text = (text or "").strip()
     parts = text.split()
-    if parts[:1] == ["/start"] and len(parts) == 2:       # 웹에서 받은 연결 코드: /start 12-1765000000-abcd…
-        user_id = read_link_code(parts[1])
-        if not user_id:
-            return "연결 코드가 틀렸거나 10분이 지났어요. 콕알림 화면에서 다시 '텔레그램 연결'을 눌러 주세요.", None
-        user = crud.link_telegram(db, user_id, chat_id)
-        return f"{user.nickname} 님 계정과 연결했어요 💗 이제 이 대화방으로 알림을 보내 드릴게요.", None
+    if parts[:1] == ["/start"] and len(parts) == 2:       # 웹에서 받은 연결 코드: /start 12-1765000000-ab12cd34-…
+        # 바로 연결하지 않고 대화방 주인에게 "누구 계정에 연결할지" 보여 주고 버튼으로 확인받음
+        # (남이 보낸 링크를 눌러 내 대화방이 남의 계정에 묶이는 일을 막기 위해)
+        user = crud.user_for_link_code(db, parts[1])
+        if not user:
+            return BAD_CODE, None
+        owner = crud.chat_owner(db, chat_id)
+        msg = f"콕알림 계정 '{user.nickname}' 에 이 대화방을 연결할까요?"
+        if owner and owner.id != user.id and owner.provider != "telegram":
+            msg += f"\n지금은 '{owner.nickname}' 계정에 연결되어 있어요. 바꾸면 그 계정 알림은 이 대화방으로 오지 않아요."
+        msg += "\n본인이 콕알림 화면에서 누른 링크가 아니면 '취소'를 눌러 주세요."
+        buttons = {"inline_keyboard": [[{"text": "💗 연결하기", "callback_data": f"link:{parts[1]}"},
+                                        {"text": "취소", "callback_data": "nolink"}]]}
+        return msg, buttons
     user = get_user(db, chat_id, name)
     if text.startswith("/start") or text.startswith("/help"):
         return HELP, None
@@ -95,6 +105,14 @@ def handle_text(db, chat_id, name, text):
 
 
 def handle_callback(db, chat_id, name, data):
+    if data.startswith("link:"):                         # '연결하기' 버튼 — 여기서만 실제로 연결
+        try:
+            user = crud.link_telegram(db, data[5:], chat_id)
+        except crud.Invalid:
+            return BAD_CODE, None
+        return f"{user.nickname} 님 계정과 연결했어요 💗 이제 이 대화방으로 알림을 보내 드릴게요.", None
+    if data == "nolink":
+        return "연결하지 않았어요.", None
     user = get_user(db, chat_id, name)
     if data.startswith("b:"):
         return "캐릭터를 눌러 구독하거나 취소하세요.", character_buttons(db, user, data[2:])
