@@ -5,9 +5,9 @@
 비유: create.sql 은 '설계도', 이 파일은 그 설계도를 파이썬이 알아듣는 말로 옮긴 것.
 """
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import (BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint,
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint,
                         Integer, SmallInteger, String, Text, TypeDecorator, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -45,11 +45,15 @@ class User(Base):
     provider_id: Mapped[str | None] = mapped_column(String(100))               # 카카오·구글의 회원 번호
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     telegram_chat_id: Mapped[str | None] = mapped_column(String(30), unique=True)
+    telegram_link_nonce: Mapped[str | None] = mapped_column(String(16))      # 텔레그램 연결 코드의 한 번용 값
     discord_webhook: Mapped[str | None] = mapped_column(String(300))
     quiet_start: Mapped[int | None] = mapped_column(SmallInteger)              # 조용한 시간 (예: 0시~7시)
     quiet_end: Mapped[int | None] = mapped_column(SmallInteger)
     # 알림 채널 켜고 끄기 {"telegram": true, "discord": false, ...}. 연결만 되어 있고 여기서 끄면 안 보냄
     channel_prefs: Mapped[str] = mapped_column(Text, default="{}")
+    # 알림 종류 켜고 끄기 {"new": true, "restock": true, "price": false, "notice": true, "release": true}
+    alert_prefs: Mapped[str] = mapped_column(Text, default="{}")
+    inbox_read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)        # 알림함을 여기까지 읽음 (이후 알림 = 안 읽음)
     phone_enc: Mapped[str | None] = mapped_column(Text)                        # 카카오 알림톡 받을 번호 (암호문)
     kakao_consent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)     # 알림톡 수신 동의 시각
     created_at: Mapped[datetime] = now_col()
@@ -59,6 +63,8 @@ class User(Base):
     push_subscriptions = relationship("PushSubscription", cascade="all, delete-orphan", back_populates="user")
     brand_subscriptions = relationship("BrandSubscription", cascade="all, delete-orphan", back_populates="user")
     watches = relationship("Watch", cascade="all, delete-orphan", back_populates="user")
+    memos = relationship("CalendarMemo", cascade="all, delete-orphan", order_by="CalendarMemo.day")
+    collection = relationship("CollectionItem", cascade="all, delete-orphan", order_by="CollectionItem.bought_on.desc()")
 
 
 # ════════════════════════════════════════ 브랜드·캐릭터·상점
@@ -158,6 +164,16 @@ class Variant(Base):
     updated_at: Mapped[datetime] = now_col()
     __table_args__ = (UniqueConstraint("product_id", "shop_variant_id"),)
     product = relationship("Product", back_populates="variants")
+    price_history = relationship("PriceHistory", cascade="all, delete-orphan", order_by="PriceHistory.id")
+
+
+class PriceHistory(Base):
+    """옵션 가격이 바뀔 때마다 한 줄 (같은 가격이면 쌓지 않음) → '지금이 최저가인지' 알려 줌"""
+    __tablename__ = "price_history"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    variant_id: Mapped[int] = mapped_column(ForeignKey("variants.id", ondelete="CASCADE"), index=True)
+    price_minor: Mapped[int] = mapped_column(Integer)
+    recorded_at: Mapped[datetime] = now_col()
 
 
 class ProductCharacter(Base):
@@ -193,6 +209,7 @@ class Watch(Base):
     __tablename__ = "watches"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    target_minor: Mapped[int | None] = mapped_column(Integer)                  # 목표 가격(100배 정수). 있으면 이 값 이하일 때만 가격 알림
     created_at: Mapped[datetime] = now_col()
     user = relationship("User", back_populates="watches")
     product = relationship("Product")
@@ -205,8 +222,9 @@ class StockEvent(Base):
     kind: Mapped[str] = mapped_column(String(10))
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
     variant_id: Mapped[int | None] = mapped_column(ForeignKey("variants.id", ondelete="SET NULL"))
+    old_price_minor: Mapped[int | None] = mapped_column(Integer)               # 가격 인하(price)일 때 내리기 전 가격
     detected_at: Mapped[datetime] = now_col()
-    __table_args__ = (CheckConstraint("kind IN ('new', 'restock')"),)
+    __table_args__ = (CheckConstraint("kind IN ('new', 'restock', 'price')"),)
     product = relationship("Product")
     variant = relationship("Variant")
 
@@ -241,7 +259,28 @@ class Announcement(Base):
     franchise_code: Mapped[str | None] = mapped_column(ForeignKey("franchises.code"))
     title: Mapped[str] = mapped_column(String(300))
     url: Mapped[str | None] = mapped_column(String(500))
+    release_on: Mapped[date | None] = mapped_column(Date, index=True)          # 제목에서 찾은 발매·접수일 (release.py) → 캘린더
     detected_at: Mapped[datetime] = now_col()
+
+
+class CalendarMemo(Base):
+    """캘린더에 내가 직접 적은 일정 (팝업스토어, 예약 마감 등)"""
+    __tablename__ = "calendar_memos"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    title: Mapped[str] = mapped_column(String(100))
+
+
+class CollectionItem(Base):
+    """내 컬렉션(소장 굿즈) 한 개. 얼마 썼는지 합계를 보여 주는 '덕질 가계부'"""
+    __tablename__ = "collection_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    character_key: Mapped[str | None] = mapped_column(String(55))              # 예: sanrio:kuromi (색 동그라미용)
+    price_krw: Mapped[int] = mapped_column(Integer, default=0)
+    bought_on: Mapped[date] = mapped_column(Date)
 
 
 class PushSubscription(Base):

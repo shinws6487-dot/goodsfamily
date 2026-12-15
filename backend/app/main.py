@@ -43,6 +43,7 @@ app.include_router(routes_ai.router)
 
 settings.upload_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")
+app.mount("/icons", StaticFiles(directory=FRONTEND / "icons"), name="icons")      # 앱 아이콘 (scripts/make_icons.py)
 
 
 @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)   # HEAD: 서버가 살아 있는지 보는 도구용
@@ -55,6 +56,12 @@ def service_worker():
     """웹 푸시를 받는 서비스 워커. 사이트 전체(/)를 맡으려면 맨 위 주소에서 내려줘야 함"""
     return FileResponse(FRONTEND / "sw.js", media_type="application/javascript",
                         headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    """홈 화면 앱(PWA) 설명서: 이름·아이콘·색. 아이폰은 홈 화면에 추가해야 웹 푸시를 받을 수 있음"""
+    return FileResponse(FRONTEND / "manifest.webmanifest", media_type="application/manifest+json")
 
 
 @app.get("/admin", include_in_schema=False)

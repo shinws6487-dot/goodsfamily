@@ -366,8 +366,9 @@ def check_new_products(store, contact, st, events):
 
 
 # ---------------------------------------------------------------- 감시 2: 찜한 상품 재입고
-def check_watched(store, contact, st, handles, events):
-    """찜한 상품의 재고를 확인해, '품절 → 재고 있음'이면 '재입고' 이벤트를 events 에 넣습니다.
+def check_watched(store, contact, st, handles, events, seen=None):
+    """찜한 상품의 재고·가격을 확인해, '품절 → 재고 있음'이면 '재입고', 살 수 있는데 값이 내렸으면 '가격인하' 이벤트를 넣습니다.
+    seen 리스트를 주면 읽은 상품 정보를 그대로 담아 줍니다 (백엔드가 DB 에 가격 기록을 남길 때 씀 — 공식몰에 다시 묻지 않으려고).
     공식몰 부담을 줄이려고 한 번에 WATCH_PER_RUN 개씩 돌아가며 확인합니다.
     처음 확인하는 상품은 기준선만 저장합니다."""
     if not handles:
@@ -376,15 +377,24 @@ def check_watched(store, contact, st, handles, events):
     start = st.get("cursor", 0) % len(handles)
     batch = (handles[start:] + handles[:start])[:WATCH_PER_RUN]   # 지난번에 멈춘 곳부터
     variants = st.setdefault("variants", {})
+    prices = st.setdefault("prices", {})                          # 옵션 번호 → 지난번 가격(100배 정수)
     for i, handle in enumerate(batch):
         product = read_product(store, handle, contact)
+        if product and seen is not None:
+            seen.append(product)
         for v in (product or {}).get("variants", []):
             key = str(v["id"])
             now_ok = bool(v.get("available"))
             before = variants.get(key)
             variants[key] = now_ok
+            price, old_price = price_minor(v.get("price")), prices.get(key)
+            if price:
+                prices[key] = price
             if before is False and now_ok:
                 events.append(make_event("재입고", store, product, v))
+            elif now_ok and price and old_price and price < old_price:
+                events.append(make_event("가격인하", store, product, v) | {
+                    "old_price": format_price(old_price, store.get("currency", "JPY")), "old_price_minor": old_price})
         st["cursor"] = (start + i + 1) % len(handles)
 
 
@@ -398,7 +408,7 @@ def format_message(ev):
     lines = [
         f"🔔 [{ev['kind']}] {names or '기타'}",
         f"🛍 {ev['store']}",
-        f"{ev['title']}  {ev['price']}".rstrip(),
+        f"{ev['title']}  {ev['price']}".rstrip() + (f" (전 {ev['old_price']})" if ev.get("old_price") else ""),
     ]
     if ev.get("name_ko"):                          # 백엔드 AI 가 정리한 한국어 이름
         lines.append(f"({ev['name_ko']})")
@@ -451,10 +461,10 @@ def wants_character(wants, key):
 
 def wants_event(user, ev, stores):
     """이 구독자에게 이 알림을 보낼지.
-    - 재입고: 그 상품을 찜한 사람에게만
+    - 재입고·가격인하: 그 상품을 찜한 사람에게만
     - 신상품: 그 캐릭터를 구독한 사람에게. 'all' = 전부, 'sanrio:*' = 산리오 상품 전부
     - 공지: 그 브랜드의 캐릭터를 하나라도 구독한 사람에게 (예약·추첨 소식은 브랜드 팬 모두에게 중요)"""
-    if ev["kind"] == "재입고":
+    if ev["kind"] in ("재입고", "가격인하"):
         return (ev["store"], ev["handle"]) in watch_list(user, stores)
     wants = set(user.get("characters", []))
     if wants & {"all", "*"}:

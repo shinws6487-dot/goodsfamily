@@ -65,20 +65,24 @@ def check_state(state):
     return value if value and hmac.compare_digest(sig, _sign("state:" + value)) else None
 
 
-def make_link_code(user_id, ttl=10 * 60, now=None):
-    """텔레그램 연결 코드: '사용자번호-만료시각-도장'. 텔레그램 start 값에 쓸 수 있는 글자(숫자·영문·-)만 씀"""
+def make_link_code(user_id, nonce, ttl=10 * 60, now=None):
+    """텔레그램 연결 코드: '사용자번호-만료시각-한번용값-도장'. 텔레그램 start 값에 쓸 수 있는 글자(숫자·영문·-)만 씀.
+    nonce(한 번용 값)는 DB 에도 저장해 두고, 한 번 쓰면 지움 → 같은 코드를 두 번 쓸 수 없음"""
     expires = int((now or time.time()) + ttl)
-    return f"{user_id}-{expires}-{_sign(f'tg:{user_id}:{expires}')[:20]}"
+    return f"{user_id}-{expires}-{nonce}-{_sign(f'tg:{user_id}:{expires}:{nonce}')[:20]}"
 
 
 def read_link_code(code, now=None):
+    """도장이 맞고 만료 전이면 (사용자번호, nonce), 아니면 None. (한 번 썼는지는 crud 가 DB 로 확인)"""
     try:
-        user_id, expires, sig = code.split("-")
+        user_id, expires, nonce, sig = code.split("-")
+        if not hmac.compare_digest(sig, _sign(f"tg:{user_id}:{expires}:{nonce}")[:20]):
+            return None
+        if int(expires) < (now or time.time()):
+            return None
+        return int(user_id), nonce
     except (AttributeError, ValueError):
         return None
-    if not hmac.compare_digest(sig, _sign(f"tg:{user_id}:{expires}")[:20]) or int(expires) < (now or time.time()):
-        return None
-    return int(user_id)
 
 
 def mask_phone(phone):

@@ -15,7 +15,10 @@ CREATE TABLE users (
     discord_webhook  VARCHAR(300),                           -- 비밀값: 배포 전에 암호화 저장으로 바꿀 것
     quiet_start      SMALLINT,                               -- 조용한 시간 시작(시). 예: 0
     quiet_end        SMALLINT,                               -- 조용한 시간 끝(시). 예: 7 → 0시~7시 알림은 모았다가 7시에
+    telegram_link_nonce VARCHAR(16),                         -- 텔레그램 연결 코드의 한 번용 값 (쓰면 지움)
     channel_prefs    TEXT         NOT NULL DEFAULT '{}',     -- 채널 켜고 끄기 {"telegram": true, "kakao": false}
+    alert_prefs      TEXT         NOT NULL DEFAULT '{}',     -- 알림 종류 켜고 끄기 {"new": true, "price": false}
+    inbox_read_at    TIMESTAMP,                              -- 알림함을 어디까지 읽었는지 (이후 알림 = 안 읽음)
     phone_enc        TEXT,                                   -- 카카오 알림톡 번호 (암호문)
     kakao_consent_at TIMESTAMP,                              -- 알림톡 수신 동의 시각
     created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP   -- 자동 날짜 도장
@@ -83,6 +86,14 @@ CREATE TABLE variants (
     updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 가격 기록: 옵션 가격이 바뀔 때마다 한 줄. 옵션 1 : N. 같은 가격이면 쌓지 않음
+CREATE TABLE price_history (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    variant_id  INTEGER   NOT NULL REFERENCES variants(id) ON DELETE CASCADE,
+    price_minor INTEGER   NOT NULL,                          -- 100배 정수
+    recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 상품 ↔ 캐릭터 (N:N 을 풀어 주는 가운데 표). 상품 하나에 캐릭터 여럿이 나올 수 있음
 CREATE TABLE product_characters (
     product_id     INTEGER     NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -114,16 +125,18 @@ CREATE TABLE brand_subscriptions (
 CREATE TABLE watches (
     user_id    INTEGER   NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     product_id INTEGER   NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    target_minor INTEGER,                                    -- 목표 가격(100배 정수). 있으면 이 값 이하일 때만 가격 알림
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, product_id)
 );
 
--- 입고 이벤트: 감시기가 찾은 '신상품'·'재입고' 한 건
+-- 입고 이벤트: 감시기가 찾은 '신상품'·'재입고'·'가격 인하' 한 건
 CREATE TABLE stock_events (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind        VARCHAR(10) NOT NULL CHECK (kind IN ('new', 'restock')),
+    kind        VARCHAR(10) NOT NULL CHECK (kind IN ('new', 'restock', 'price')),
     product_id  INTEGER     NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     variant_id  INTEGER     REFERENCES variants(id) ON DELETE SET NULL,   -- 재입고는 어떤 옵션인지
+    old_price_minor INTEGER,                                 -- 가격 인하일 때 내리기 전 가격
     detected_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP           -- 알림 지연 측정의 시작 시각
 );
 
@@ -160,7 +173,26 @@ CREATE TABLE announcements (
     franchise_code VARCHAR(20)  REFERENCES franchises(code),
     title          VARCHAR(300) NOT NULL,
     url            VARCHAR(500),
+    release_on     DATE,                                     -- 제목에서 찾은 발매·접수일 → 발매 캘린더
     detected_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 내 일정: 캘린더에 직접 적은 메모. 사용자 1 : N
+CREATE TABLE calendar_memos (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day     DATE         NOT NULL,
+    title   VARCHAR(100) NOT NULL
+);
+
+-- 내 컬렉션: 소장한 굿즈와 쓴 돈. 사용자 1 : N
+CREATE TABLE collection_items (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title         VARCHAR(200) NOT NULL,
+    character_key VARCHAR(55),                               -- 예: sanrio:kuromi (직접 적은 굿즈라 참조키는 걸지 않음)
+    price_krw     INTEGER      NOT NULL DEFAULT 0,
+    bought_on     DATE         NOT NULL
 );
 
 CREATE INDEX idx_stock_events_detected ON stock_events (detected_at);

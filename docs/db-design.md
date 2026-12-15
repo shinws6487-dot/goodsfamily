@@ -84,6 +84,9 @@ erDiagram
     VARIANTS |o--o{ STOCK_EVENTS : "재입고 옵션"
     STOCK_EVENTS ||--o{ NOTIFICATIONS : "알린다"
     USERS ||--o{ NOTIFICATIONS : "받는다"
+    VARIANTS ||--o{ PRICE_HISTORY : "가격이 바뀐다"
+    USERS ||--o{ CALENDAR_MEMOS : "일정을 적는다"
+    USERS ||--o{ COLLECTION_ITEMS : "소장한다"
 ```
 
 ---
@@ -104,8 +107,11 @@ erDiagram
 | `product_characters` | — | (product_id, franchise_code, character_code) | product_id, (franchise_code, character_code) → characters |
 | `subscriptions` | created_at | (user_id, franchise_code, character_code) | user_id, (franchise_code, character_code) → characters |
 | `brand_subscriptions` | created_at | (user_id, franchise_code) | 둘 다 FK |
-| `watches` | created_at | (user_id, product_id) | 둘 다 FK |
-| `stock_events` | kind(`new`/`restock`), detected_at | id | product_id, variant_id(없어도 됨) |
+| `watches` | target_minor(목표 가격), created_at | (user_id, product_id) | 둘 다 FK |
+| `price_history` | price_minor, recorded_at | id | variant_id → variants. 가격이 **바뀔 때만** 한 줄 |
+| `calendar_memos` | day, title | id | user_id → users |
+| `collection_items` | title, character_key, price_krw, bought_on | id | user_id → users |
+| `stock_events` | kind(`new`/`restock`/`price`), old_price_minor, detected_at | id | product_id, variant_id(없어도 됨) |
 | `notifications` | channel, status(`pending`/`sent`/`failed`/`expired`), created_at, sent_at | id | event_id, user_id, (event_id, user_id, channel) 중복 금지 |
 
 ### 설계하면서 정한 것
@@ -115,6 +121,8 @@ erDiagram
 - **브랜드 전체 구독을 따로 둠**: "산리오 신상품 전부"는 캐릭터를 못 찾은 상품(예: 로고 굿즈)까지 받고 싶다는 뜻이라, 캐릭터 구독으로는 표현할 수 없어서 표를 나눴습니다.
 - **알림 지연 측정**: `stock_events.detected_at`(감지 시각)과 `notifications.sent_at`(보낸 시각)의 차이로 잽니다. 로드맵의 "알림 지연 측정"이 이 두 칸으로 해결됩니다.
 - **같은 알림 두 번 금지**: `notifications`의 `UNIQUE (event_id, user_id, channel)`.
+- **가격 기록은 바뀔 때만**: 1분마다 확인하므로 매번 쌓으면 상품 하나에 하루 1,440줄. 바뀔 때만 적어도 최저가와 변화는 똑같이 알 수 있습니다.
+- **안 읽은 알림은 '시각' 하나로**: 알림마다 읽음 칸을 두지 않고 `users.inbox_read_at` 이후에 온 것을 새 알림으로 봅니다. 채널 여러 개로 보낸 같은 알림도 한꺼번에 읽음이 됩니다.
 - **개인정보 최소 수집**: 1단계는 닉네임과 알림 채널 주소만. `discord_webhook`은 비밀값이라 배포 전에 암호화 저장으로 바꿉니다. 구매대행(주소·통관부호)은 3단계에서 별도 표 + 암호화.
 
 ---

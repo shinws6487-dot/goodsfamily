@@ -45,7 +45,7 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 - 개인통관고유부호·주소·전화번호는 개인정보다. 로그에 찍지 말고, DB에 넣을 때는 암호화 계획을 세우고, 테스트 데이터는 가짜만 쓴다.
 - 비밀값(디스코드 웹후크, 텔레그램 토큰, DB 비번)은 `.env`에만. 절대 커밋하지 않는다.
 
-## 현재 상태 (2026-12-04) — 로드맵 0~4단계 코드 완료, **가상 서비스**로 진행 중
+## 현재 상태 (2026-12-15) — 로드맵 0~6단계 코드 완료, **가상 서비스**로 진행 중
 사용자 결정(2026-12-04): 이 프로젝트는 가상이므로 사업자·PG·신고 같은 현실 절차는 코드·문서로 준비만 하고(가상 PG, 약관 초안), 실제 출시할 때 다시 논의한다. 그래도 공식몰 접속 원칙(아래)은 그대로 지킨다.
 
 | 경로 | 상태 |
@@ -57,18 +57,25 @@ PowerShell 5.1은 `&&`로 명령을 잇지 못하니 한 줄씩 안내한다. �
 | `monitor/test_config.json`, `monitor/mock/` | 모의 몰 3곳(치이카와 JPY, 산리오 USD, 팝마트 JSON-LD) + 모의 공지 피드 |
 | `backend/app/` | ✅ FastAPI (수업 21 구조 + `auth`·`worker`·`telegram_bot`·`pricing`·`address`·`order_flow`·`payments`·`security`·`seed`). SQLAlchemy 2.0, SQLite → PostgreSQL(`DATABASE_URL`) |
 | `backend/app/worker.py` | DB 버전 감시 워커 (`python -m backend.app.worker`). 이벤트·알림을 DB 에 저장, held/failed 재전송 |
-| `backend/app/telegram_bot.py` | 텔레그램 봇 (긴 폴링). `/start`·`/brands`(버튼)·`/list`·`/quiet`·상품 주소 → 찜 |
+| `backend/app/telegram_bot.py` | 텔레그램 봇 (긴 폴링). `/start`·`/brands`(버튼)·`/list`·`/quiet`·`/today`·`/delete`·상품 주소 → 찜. **1:1 대화만** 받음(단체방은 방 번호를 모두가 같이 써서 남의 계정을 건드릴 수 있음) |
 | `frontend/prototype.html` | 고객 화면 (핑크). 서버에서 열면 API 연결(로그인·구독·찜·피드·견적·신청·가상 결제), 파일로 열면 예시 데이터 |
 | `frontend/admin.html` | 관리자 화면 `/admin` (신청 목록·상태 변경·송장·검수 사진·알림 지표) |
 | `frontend/terms.html`, `privacy.html` | 약관·개인정보처리방침 초안 (`/legal/terms`, `/legal/privacy`) |
 | `Dockerfile`, `docker-compose.yml` | web·worker·telegram·PostgreSQL |
-| `docs/db-design.md`, `docs/create.sql` | DB 설계 (알림 표 14개 + 구매대행 표). ORM 과 칸이 같은지 테스트가 확인 |
+| `docs/db-design.md`, `docs/create.sql` | DB 설계 (알림 표 17개 + 구매대행 표). ORM 과 칸이 같은지 테스트가 확인 |
 | `docs/decisions.md`, `docs/launch-checklist.md` | 결정 기록(ADR), 출시 체크리스트 |
 | `backend/app/ai.py`, `routes_ai.py` | ✅ AI 상품 도우미(Claude API, `AI_MODEL` 기본 claude-opus-5-5, effort low, 구조화 출력, `fallbacks="default"`). 상품 이해(한국어 이름·소개·품목·무게·캐릭터 보충), 링크로 신청서 채우기, 말로 구독하기, 도우미 Q&A. **AI 를 못 쓰면 규칙 기반**(source: rule). 사람마다 10분 30회 |
-| `backend/app/notifier.py`, `webpush.py`, `kakao.py` | ✅ 알림 채널 텔레그램·디스코드·웹 푸시(VAPID, `frontend/sw.js`)·카카오 알림톡(mock/솔라피). 채널 켜고 끄기(`users.channel_prefs`), 텔레그램 웹 계정 연결 코드 |
+| `backend/app/notifier.py`, `webpush.py`, `kakao.py` | ✅ 알림 채널 텔레그램·디스코드·웹 푸시(VAPID, `frontend/sw.js`)·카카오 알림톡(mock/솔라피). 채널 켜고 끄기(`users.channel_prefs`), 텔레그램 웹 계정 연결 코드(**한 번용**, 봇에서 '연결하기' 버튼으로 확인받은 뒤 연결). 다른 계정의 웹 푸시 구독은 같은 브라우저 열쇠(p256dh·auth)를 가진 경우만 옮김 |
 | 신청 진행 알림 | 관리자·결제가 주문 상태를 바꾸면 고객에게 켜 둔 채널로 알림(`crud.notify_user`, 조용한 시간이면 held). 고객이 직접 한 취소·환불 요청은 알리지 않음. 알림 글에 개인정보 없음 |
+| 내 계정 | `GET /api/me/export`(내 정보 내려받기, 가린 값), `DELETE /api/me`(탈퇴: 사용자 줄은 '탈퇴한 회원'으로 **익명화** — 주문 5년 보관·번호 재사용 방지, 진행 중 신청 있으면 409). `GET /api/me/duty-check` 합산과세 경고 |
+| 메뉴 | 홈·캘린더·컬렉션·구매대행·내 신청·설정 + 🔔 알림함. 지금 탭은 주소 해시(`/#cal`, `/#orders`)에 적음 → 알림 링크로 바로 열림. 휴대폰은 아래쪽 막대 메뉴. 어두운 화면은 CSS 변수(`:root[data-theme=dark]`)만 바꿈 → **색을 직접 적지 말고 변수로** |
+| 가격 알림 | 찜 상품을 확인할 때 읽은 가격을 `price_history` 에(바뀔 때만). 내리면 '가격인하' 이벤트(`stock_events.kind='price'`), 목표 가격(`watches.target_minor`)이 있으면 그 이하일 때만 알림 |
+| 발매 캘린더 | `release.py` 가 공지 **제목**에서 날짜를 찾아 `announcements.release_on` 에. 내 일정(`calendar_memos`)과 함께 아침 9시(한국 시간) 이후 첫 회차에 하루 한 번 요약(`worker.morning_digest`) |
+| 알림함·알림 종류 | `GET /api/me/inbox`(채널 여러 개로 보낸 알림은 한 줄), 읽음은 `users.inbox_read_at`. `users.alert_prefs` 로 신상품·재입고·가격·공지·일정 요약을 끌 수 있음(구매대행 진행은 항상) |
+| 내 컬렉션 | `collection_items` — 소장 굿즈와 쓴 돈. 로그인 전에는 일정·컬렉션을 브라우저(localStorage)에만 저장 |
+| PWA | `frontend/manifest.webmanifest` + `frontend/icons/`(`scripts/make_icons.py`, '콕' 글자만). 아이폰은 홈 화면에 추가해야 웹 푸시 |
 | `scripts/dev_api.py` | `npm run dev:api`. 개발 DB 표 구조가 예전이면 `kokalim.db.bak-…`로 백업하고 새로 만듦 |
-| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제·채널·AI) — 118개 |
+| `tests/` | `test_monitor.py`(감시기), `test_db_schema.py`(SQL), `test_backend.py`(API·워커·봇·주문·결제·채널·AI·탈퇴·PWA·가격·캘린더·알림함·컬렉션) — 134개. PR 마다 GitHub Actions(`.github/workflows/test.yml`)가 자동 실행 |
 
 ## 기술 스택 (결정)
 - 감시기·백엔드: **Python 3.11+, FastAPI, SQLite(개발) → PostgreSQL(배포)**, ORM은 SQLModel 또는 SQLAlchemy. 사용자가 팀 프로젝트(robo-master)에서 FastAPI + React를 써 봤으므로 같은 스택 유지.
@@ -161,6 +168,7 @@ docker compose up -d --build
 - 상품명 앞에 브랜드명 `ちいかわ `(또는 `ちいかわの`)가 거의 항상 붙으므로 캐릭터 판별 시 제외한다 (`franchises.json`의 `strip_prefixes`). `ちいかわ飯店`·`ちいかわカフェ`·`ちいかわらんど` 같은 **매장·시리즈명**(`strip_words`)과 앞머리 `【予約】`·`【完売】` 표시도 제외한다. 캐릭터는 주로 끝의 괄호 `（うさぎ）` 안이나 제목 끝에 온다. 일본 상품명은 전각 공백(U+3000)을 자주 쓰므로 제목·태그는 먼저 `unicodedata.normalize("NFKC", …)`로 정리한다.
 - 신상품은 한 회차에 20개(`MAX_NEW_PER_RUN`)까지만 `.js`로 확인하고 나머지는 다음 회차에. 확인한 상품은 바로 `known`에 기억해서, 도중에 429로 멈춰도 중복 알림이 없고 찾은 알림은 그대로 보낸다.
 - 사이트맵에서 빠졌다가 다시 올라온 상품은 신상품으로 알린다(재공개도 사용자에게는 새 소식).
+- **시간은 한국 시간(`settings.KST`)으로 비교한다.** 조용한 시간·'오늘'을 `now.astimezone()`(서버 시간대)으로 계산하면 Docker(UTC)에서 9시간 어긋난다.
 - 개발 환경은 Windows. 출력이 파일·파이프로 가면 cp949가 되므로 `monitor.py`는 시작할 때 stdout을 UTF-8로 바꾼다. 사용자에게 안내하는 명령은 PowerShell 문법으로 쓴다.
 - 캐릭터 코드는 `브랜드:캐릭터`(예: `chiikawa:usagi`, `sanrio:kuromi`, `bt21:koya`). 전체 목록은 `monitor/franchises.json`. 구독 설정에는 `브랜드:*`(브랜드 전체), `all`(전부)도 쓸 수 있고, 브랜드 없이 `usagi`만 쓰면 예전 설정처럼 어느 브랜드든 그 캐릭터.
 - 장바구니 바로 담기 링크(Shopify cart permalink): `https://{도메인}/cart/{variant_id}:1`
